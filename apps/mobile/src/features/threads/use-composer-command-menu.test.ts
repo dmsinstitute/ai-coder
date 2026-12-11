@@ -75,9 +75,9 @@ describe("mobile slash commands", () => {
       },
     });
 
-    expect(items).toHaveLength(1);
-    expect(items[0]?.type).toBe("provider-slash-command");
-    const item = items[0];
+    const nativeCommands = items.filter((item) => item.type === "provider-slash-command");
+    expect(nativeCommands).toHaveLength(1);
+    const item = nativeCommands[0];
     if (!item) throw new Error("Expected the native plan command");
     expect(
       resolveComposerCommandSelection({

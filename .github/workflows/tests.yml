@@ -1,0 +1,53 @@
+name: Tests
+
+# Runs the workspace test suites on every pull request and on pushes to main,
+# on GitHub's free hosted runners. (The inherited ci.yml needs paid Blacksmith
+# runners and private caches, so it stays disabled.)
+# Type checking is excluded due to existing errors in the fork.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # Only actions/checkout is allowed in this org, so Node comes from nodejs.org.
+      - name: Install Node
+        run: |
+          version=$(node -p "require('./package.json').engines.node" 2>/dev/null || echo 26.13.1)
+          curl -fsSL "https://nodejs.org/dist/v${version}/node-v${version}-linux-x64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/node-v${version}-linux-x64/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: |
+          node --version
+          npx -y "$(node -p "require('./package.json').packageManager")" install --frozen-lockfile
+
+      # The desktop app's bundled libsecret helper is compiled in its tests.
+      - name: Install system libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsecret-1-dev pkg-config
+
+      - name: Install Chromium for browser tests
+        run: |
+          node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+          node apps/web/node_modules/playwright/cli.js install-deps chromium
+
+      # Each suite uses its own worker pool. Avoid starving the SSH launcher subprocesses.
+      - name: Test
+        run: npx vp run --filter '*' --filter '@t3tools/*' --concurrency-limit 1 test

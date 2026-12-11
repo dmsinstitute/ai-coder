@@ -1,5 +1,5 @@
 import { useRoute } from "@react-navigation/native";
-import { useEffectEvent, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Platform } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
@@ -27,13 +27,13 @@ export function useSwipeToChatList() {
   const { layout, revealPrimarySidebar } = useAdaptiveWorkspaceLayout();
   const goBackToList = useWorkspaceBackNavigation();
 
-  const openChatList = useEffectEvent(() => {
+  const openChatList = useCallback(() => {
     if (sidebar) {
       if (!sidebar.visible) revealPrimarySidebar();
       return;
     }
     if (layout.variant === "compact") goBackToList();
-  });
+  }, [sidebar, revealPrimarySidebar, layout.variant, goBackToList]);
 
   const enabled = swipeEnabled({
     routeName,
@@ -42,6 +42,7 @@ export function useSwipeToChatList() {
   });
   return useMemo(
     () =>
+      // oxlint-disable-next-line react/capitalized-calls -- Gesture.Pan creates a native gesture.
       Gesture.Pan()
         .enabled(enabled)
         .activeOffsetX(ACTIVATE_DISTANCE)
@@ -51,7 +52,7 @@ export function useSwipeToChatList() {
             runOnJS(openChatList)();
           }
         }),
-    [enabled],
+    [enabled, openChatList],
   );
 }
 
