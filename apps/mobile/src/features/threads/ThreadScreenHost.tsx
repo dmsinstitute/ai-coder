@@ -7,9 +7,11 @@ import {
   type ReactNode,
 } from "react";
 import { View } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
+import { useSwipeToChatList } from "./useSwipeToChatList";
 
 type ThreadScreenContent =
   | { readonly props: ThreadDetailScreenProps }
@@ -51,12 +53,15 @@ function ThreadScreenOutlet() {
 // the keyboard host, or the editor. Publish before paint to avoid an intermediate frame.
 export function ThreadScreenHost({ children }: { readonly children: ReactNode }) {
   const [store] = useState(createThreadScreenStore);
+  const swipeToChatList = useSwipeToChatList();
   return (
     <ThreadScreenContext.Provider value={store}>
       {children}
-      <View className="flex-1 bg-screen android:bg-header">
-        <ThreadScreenOutlet />
-      </View>
+      <GestureDetector gesture={swipeToChatList}>
+        <View className="flex-1 bg-screen android:bg-header">
+          <ThreadScreenOutlet />
+        </View>
+      </GestureDetector>
     </ThreadScreenContext.Provider>
   );
 }

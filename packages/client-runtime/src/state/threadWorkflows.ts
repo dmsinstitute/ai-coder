@@ -101,23 +101,15 @@ export function threadSteersDuringCompaction(projection: Projection | null | und
 }
 
 export function threadSupportsProviderHandoff(projection: Projection | null | undefined): boolean {
-  if (projection == null) return false;
+  // Private fork: every provider driver hands off, and the server refuses an unsafe switch, so the
+  // model picker no longer narrows to one provider while a thread loads or after its session stops.
+  if (projection == null) return true;
   const session = resolveThreadProviderSession(projection);
   if (session !== null) {
     return session.capabilities.sessions.supportsProviderSwitchingViaHandoff;
   }
-  if (resolveActiveThreadRun(projection) !== null) return false;
-  if (projection.thread.historyOrigin === "v1_import" || projection.runs.length === 0) return true;
-
-  // Detaching a stopped session removes it from the projection. The server still
-  // hands off from saved app history, which needs the source provider thread but
-  // not its native ref.
-  return projection.providerThreads.some(
-    (thread) =>
-      thread.id === projection.thread.activeProviderThreadId &&
-      thread.appThreadId === projection.thread.id &&
-      thread.providerInstanceId === projection.thread.modelSelection.instanceId,
-  );
+  // A run still starting has no session to hand off from yet.
+  return resolveActiveThreadRun(projection) === null;
 }
 
 export function getUserQueuedThreadRuns(

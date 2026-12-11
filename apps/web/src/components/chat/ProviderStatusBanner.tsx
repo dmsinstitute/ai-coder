@@ -193,7 +193,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
             <div className="flex flex-wrap items-center justify-end gap-3">
               {onOpenProviderSetup && hasProviderSetup(status) ? (
                 <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>
-                  Open provider setup
+                  {isUnauthenticated ? "Sign in again" : "Open provider setup"}
                 </InlineButton>
               ) : null}
               <Button

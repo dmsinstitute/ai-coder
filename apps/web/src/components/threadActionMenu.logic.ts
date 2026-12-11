@@ -14,9 +14,16 @@ export type ThreadActionMenuId =
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
+  | "fel-replies"
+  | "fel-replies:on"
+  | "fel-replies:off"
   | "snooze"
   | `snooze:${string}`
   | "unsnooze"
+  | "chat-group"
+  | "chat-group:new"
+  | "chat-group:none"
+  | `chat-group:name:${string}`
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -78,6 +85,8 @@ export interface ThreadActionMenuState {
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
+  /** Whether replies in this thread must be FEL; undefined hides the choice. */
+  readonly felReplies?: boolean | undefined;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
@@ -95,6 +104,11 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** The thread's chat group and the groups it can move to; undefined while groups are off. */
+  readonly chatGroups?: {
+    readonly current: string | null;
+    readonly names: ReadonlyArray<string>;
+  };
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
@@ -167,6 +181,30 @@ export function buildThreadActionMenuItems(
               },
         ]
       : []),
+    ...(state.chatGroups
+      ? [
+          {
+            id: "chat-group" as const,
+            label: "Move to group",
+            icon: "folder",
+            children: [
+              ...state.chatGroups.names.map((name) => ({
+                id: `chat-group:name:${name}` as const,
+                label: name,
+                checked: state.chatGroups?.current === name,
+              })),
+              {
+                id: "chat-group:new" as const,
+                label: "New group…",
+                separatorBefore: state.chatGroups.names.length > 0,
+              },
+              ...(state.chatGroups.current === null
+                ? []
+                : [{ id: "chat-group:none" as const, label: "Remove from group" }]),
+            ],
+          },
+        ]
+      : []),
     { id: "rename", label: "Rename thread", icon: "pencil", separatorBefore: true },
     ...(state.supports.titleRegeneration
       ? [
@@ -220,6 +258,19 @@ export function buildThreadActionMenuItems(
                 label: "Never",
                 checked: !state.autoSettleEnabled,
               },
+            ],
+          },
+        ]
+      : []),
+    ...(state.felReplies !== undefined
+      ? [
+          {
+            id: "fel-replies" as const,
+            label: "FEL replies",
+            icon: "message-square",
+            children: [
+              { id: "fel-replies:off" as const, label: "Off", checked: !state.felReplies },
+              { id: "fel-replies:on" as const, label: "Required", checked: state.felReplies },
             ],
           },
         ]

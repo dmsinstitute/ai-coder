@@ -201,7 +201,9 @@ const issueWebSocketTicketWithFallback = <E, R>(
   issue: (
     use: AuthWebSocketTicketUse | undefined,
   ) => Effect.Effect<AuthWebSocketTicketResult, E, R>,
-  canFallBack = true,
+  // Private fork: never fall back. A forged 404 from whoever runs the tunnel would otherwise
+  // switch the client to the older ticket that is not bound to its key.
+  canFallBack = false,
 ) =>
   use === undefined || !canFallBack
     ? issue(use)

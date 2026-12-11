@@ -179,6 +179,13 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
   const update: ServerSelfUpdate["Service"]["update"] = Effect.fn(
     "cloud.server_self_update.update",
   )(function* (input, reportProgress = () => Effect.void, onHandoffAccepted = () => Effect.void) {
+    // Private fork: an official release would replace it (and every fork patch), so the fork is
+    // only ever rebuilt and installed by hand (see FORK.md).
+    if (packageJson.version.includes("-mine.")) {
+      return yield* failWith(
+        `This is a private fork (t3@${packageJson.version}); it is updated by rebuilding it, not from official releases.`,
+      );
+    }
     const policyRefusal = managedUpdateRefusal(
       policy.document,
       capability === "boot-service" ? cliReleaseChannelOf(input.targetVersion.trim()) : undefined,

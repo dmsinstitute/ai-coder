@@ -8,6 +8,7 @@ import type {
 import type { Dispatch, SetStateAction } from "react";
 import {
   dismissProviderStatusBannerForSession,
+  hasProviderSetup,
   ProviderStatusBanner,
 } from "./ProviderStatusBanner";
 import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadErrorBanner";
@@ -21,6 +22,8 @@ export function ChatBannerLane(props: {
   providerStatus: ServerProvider | null;
   providerStatusDismissalKey: string | null;
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
+  /** The thread's own provider, offered for sign-in when its run failed on a login error. */
+  threadProvider: ServerProvider | null;
   threadId: ThreadId;
   threadError: string | null;
   threadErrorClass: OrchestrationV2ProviderFailureClass | null;
@@ -33,6 +36,7 @@ export function ChatBannerLane(props: {
     providerStatus,
     providerStatusDismissalKey,
     onOpenProviderSetup,
+    threadProvider,
     threadId,
     threadError,
     threadErrorClass,
@@ -53,6 +57,11 @@ export function ChatBannerLane(props: {
         error={threadError}
         errorClass={threadErrorClass}
         errorCode={threadErrorCode}
+        onSignInAgain={
+          threadProvider && hasProviderSetup(threadProvider)
+            ? () => onOpenProviderSetup(threadProvider.instanceId)
+            : null
+        }
         onDismiss={() => {
           setThreadError(threadId, null);
           dismissThreadErrorBannerForSession(threadErrorBannerKey);

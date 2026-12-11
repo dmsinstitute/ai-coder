@@ -545,6 +545,11 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Private fork: hide branches, worktrees, git actions and pull requests everywhere (on by default). */
+  hideGit: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Show active threads under their chat groups (`group:` tags), each with its own header. */
+  sidebarChatGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  sidebarThreadDividers: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -1130,6 +1135,14 @@ export const BackgroundActivitySettings = Schema.Struct({
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type BackgroundActivitySettings = typeof BackgroundActivitySettings.Type;
 
+/** A thread whose assistant replies must be FEL sentences in this world model's vocabulary; null is off. */
+export const FelResponsePolicy = Schema.NullOr(
+  Schema.Struct({
+    worldModelPath: TrimmedNonEmptyString,
+  }),
+);
+export type FelResponsePolicy = typeof FelResponsePolicy.Type;
+
 export const ResponseStreamingMode = Schema.Literals(["turn", "paragraph"]);
 export type ResponseStreamingMode = typeof ResponseStreamingMode.Type;
 
@@ -1357,6 +1370,13 @@ export const CloudSpeechCredentials = Schema.Struct({
   openrouter: CloudSpeechCredential,
 });
 
+/** Private fork: one step in the usage-limit fallback order; no model keeps the thread's model when offered. */
+export const UsageLimitFallbackEntry = Schema.Struct({
+  instanceId: TrimmedNonEmptyString,
+  model: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type UsageLimitFallbackEntry = typeof UsageLimitFallbackEntry.Type;
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1375,6 +1395,13 @@ export const ServerSettings = Schema.Struct({
   previousWorktreesDirectories: Schema.Array(TrimmedString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  threadFelResponsePolicies: Schema.Record(ThreadId, FelResponsePolicy).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  /** The world model a thread uses when FEL replies are switched on for it. */
+  felWorldModelPath: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Folder holding fel_response.py (World_Model/tools); empty uses the installed fel-wmfs package. */
+  felToolsPath: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   responseStreamingMode: ResponseStreamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("paragraph" as const)),
   ),
@@ -1382,14 +1409,23 @@ export const ServerSettings = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
+  /** Private fork: a provider without native resume (Gemini/Antigravity) continues with a "Continue" message instead of stopping. */
+  continueWithMessageWhenResumeUnsupported: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Private fork: lets signed-in sessions with terminal access view and control this machine's desktop. Off until the owner turns it on. */
+  remoteDesktopEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** New T3 Connect device keys wait for approval from someone already trusted here. */
+  // Private fork: on by default, and the server requires approval whatever this says.
   requireConnectDeviceApproval: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
+    Schema.withDecodingDefault(Effect.succeed(true)),
   ),
 
   enableAgentBrowserAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Private fork: agents may ask to use a terminal you opened; each ask shows a popup. */
+  enableAgentTerminalAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   cloudSpeechCredentials: CloudSpeechCredentials.pipe(
     Schema.withDecodingDefault(Effect.succeed({ openai: "", xai: "", openrouter: "" })),
   ),
@@ -1454,6 +1490,17 @@ export const ServerSettings = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Try another account first, then another provider when usage is exhausted. */
+  switchLimitedThreadAccounts: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  /**
+   * Private fork: the user's order of providers and models to move a usage-limited thread to.
+   * Non-empty turns switching on and replaces the automatic choice.
+   */
+  usageLimitFallbackOrder: Schema.Array(UsageLimitFallbackEntry).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -1842,12 +1889,18 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
+  threadFelResponsePolicies: Schema.optionalKey(Schema.Record(ThreadId, FelResponsePolicy)),
+  felWorldModelPath: Schema.optionalKey(Schema.String),
+  felToolsPath: Schema.optionalKey(Schema.String),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
+  continueWithMessageWhenResumeUnsupported: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
+  remoteDesktopEnabled: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
+  enableAgentTerminalAccess: Schema.optionalKey(Schema.Boolean),
   cloudSpeechCredentials: Schema.optionalKey(
     Schema.Struct({
       openai: Schema.optionalKey(SettingsSecretValue),
@@ -1901,6 +1954,8 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
+  switchLimitedThreadAccounts: Schema.optionalKey(Schema.Boolean),
+  usageLimitFallbackOrder: Schema.optionalKey(Schema.Array(UsageLimitFallbackEntry)),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -2093,6 +2148,9 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
+  hideGit: Schema.optionalKey(Schema.Boolean),
+  sidebarChatGroupsEnabled: Schema.optionalKey(Schema.Boolean),
+  sidebarThreadDividers: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),

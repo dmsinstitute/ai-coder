@@ -62,6 +62,8 @@ export interface ConnectorFacts {
   readonly hostname: string | null;
   /** The local origin that remote config routes the public hostname to. */
   readonly origin: string | null;
+  /** Every service the remote ingress rules route to, the catch-all included. */
+  readonly services?: ReadonlyArray<string>;
   readonly protocol: string | null;
 }
 
@@ -963,6 +965,9 @@ export const make = Effect.gen(function* () {
       readyConnections: ready?.readyConnections ?? null,
       hostname: hostnameRule?.hostname ?? null,
       origin: hostnameRule?.service ?? null,
+      services: (config?.config.ingress ?? []).flatMap((rule) =>
+        rule.service ? [rule.service] : [],
+      ),
       protocol,
     } satisfies ConnectorFacts;
   });

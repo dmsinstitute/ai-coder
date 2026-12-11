@@ -100,7 +100,8 @@ export function cliTerminalStep(
   provider: ServerProvider,
   settings: ComputerSettings | null | undefined,
 ) {
-  if (provider.setup?.canAuthenticate === true) return "wait";
+  // Claude's in-app sign-in is a terminal of its own; only the ChatGPT runtime signs in by itself.
+  if (provider.setup?.canAuthenticate === true && provider.driver !== "claudeAgent") return "wait";
   const state = welcomeAgentState(provider, settings);
   if (state === "checking") return "wait";
   // A broken version is updated from its row, and an installed, signed-in CLI needs no terminal.

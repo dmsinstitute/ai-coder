@@ -555,7 +555,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Thread: createNativeStackScreen({
       screen: ThreadRouteScreen,
       linking: { path: "threads/:environmentId?/:threadId?", alias: ["new/draft"] },
-      options: pageRoute({ duoMinimize: "onScrollUp" }),
+      // Swiping right anywhere on a thread goes back to the chat list (Android: useSwipeToChatList).
+      options: { ...pageRoute({ duoMinimize: "onScrollUp" }), fullScreenGestureEnabled: true },
     }),
     NewTaskProject: createNativeStackScreen({
       screen: NewTaskRouteScreen,

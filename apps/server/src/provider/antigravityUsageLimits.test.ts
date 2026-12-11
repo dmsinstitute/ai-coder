@@ -578,6 +578,35 @@ describe("Antigravity subscription limits", () => {
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  it.effect("reads a plain OAuth token from the CLI's file storage under another name", () =>
+    Effect.gen(function* () {
+      const { probe, requests, tokenPath } = yield* fixture({ userId: "google-user-1" });
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* fs.remove(tokenPath);
+      const stored = path.join(path.dirname(tokenPath), "oauth-token.json");
+      yield* fs.writeFileString(
+        stored,
+        JSON.stringify({
+          access_token: "access-token",
+          token_type: "Bearer",
+          refresh_token: "refresh-z",
+          expiry: "2999-01-01T00:00:00Z",
+          project_id: "project-id",
+        }),
+      );
+      const limits = yield* probe;
+      expect(limits.unavailable).toBeUndefined();
+      expect(limits.credentialFingerprint).toMatch(/^[0-9a-f]{64}$/);
+      expect(requests.filter((request) => request.url.endsWith("/token"))).toHaveLength(0);
+      yield* fs.writeFileString(
+        stored,
+        JSON.stringify({ access_token: "access-token", expiry: "1970-01-01T00:00:30Z" }),
+      );
+      expect((yield* probe).unavailable?.reason).toBe("probeFailed");
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it.effect("names one Google account the same way from every sign-in", () =>
     Effect.gen(function* () {
       const read = (refreshToken: string, userId: string) =>

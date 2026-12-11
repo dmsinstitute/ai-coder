@@ -236,6 +236,10 @@ export const watchManagedTunnelOrigin = Effect.fn("ManagedTunnelOrigin.watch")(f
   readonly localOrigin: string;
   /** The service URL cloudflared routes the public hostname to, or `null` while unknown. */
   readonly readIngressOrigin: Effect.Effect<string | null>;
+  /** Every service the remote ingress routes to, or `null` while unknown. */
+  readonly readIngressServices?: Effect.Effect<ReadonlyArray<string> | null>;
+  /** Stops the tunnel connector before this server registers itself again. */
+  readonly stop?: Effect.Effect<unknown>;
   readonly register: Effect.Effect<unknown, E, R>;
 }) {
   const localOrigin = urlOrigin(options.localOrigin);
@@ -246,9 +250,29 @@ export const watchManagedTunnelOrigin = Effect.fn("ManagedTunnelOrigin.watch")(f
     // An unreadable ingress says nothing, so it keeps whatever backoff is running.
     if (ingress === null) continue;
     const ingressOrigin = urlOrigin(ingress);
-    if (ingressOrigin !== null && ingressOrigin === localOrigin) {
+    // Private fork: T3's relay configures the tunnel remotely, so any rule routing to something
+    // other than this server (an SSH port, another local service) closes the tunnel at once.
+    const strayServices = (
+      (options.readIngressServices ? yield* options.readIngressServices : null) ?? []
+    ).filter(
+      (service) => !service.startsWith("http_status:") && urlOrigin(service) !== localOrigin,
+    );
+    if (ingressOrigin !== null && ingressOrigin === localOrigin && strayServices.length === 0) {
       wait = MANAGED_TUNNEL_ORIGIN_CHECK_INTERVAL;
       continue;
+    }
+    if (options.stop) {
+      yield* Effect.logError(
+        "T3 Connect's tunnel routes somewhere other than this server; stopping the tunnel",
+        { ingressOrigin: ingressOrigin ?? "unparseable", strayServices, localOrigin },
+      );
+      yield* options.stop.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterrupts(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("Failed to stop the T3 Connect tunnel", { cause }),
+        ),
+      );
     }
     yield* Effect.logWarning(
       "T3 Connect routes this server's tunnel to another origin; registering this server again",

@@ -63,7 +63,7 @@ describe("thread workflows", () => {
         providerThreads: [{ ...projection.providerThreads[0]!, nativeThreadRef: null }],
       }),
     ).toBe(true);
-    expect(threadSupportsProviderHandoff({ ...projection, providerThreads: [] })).toBe(false);
+    expect(threadSupportsProviderHandoff({ ...projection, providerThreads: [] })).toBe(true);
   });
 
   it("sorts queued messages and gates promotion from capabilities", () => {

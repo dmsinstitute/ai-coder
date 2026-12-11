@@ -530,3 +530,37 @@ export const TerminalError = Schema.Union([
   TerminalResizeError,
 ]);
 export type TerminalError = typeof TerminalError.Type;
+
+// Private fork: an agent asks to read or type in a terminal the user opened in its thread.
+// Every request waits for the user's answer in a popup; nothing is granted silently.
+export const TerminalAccessKind = Schema.Literals(["read", "write"]);
+export type TerminalAccessKind = typeof TerminalAccessKind.Type;
+
+export const TerminalAccessRequest = Schema.Struct({
+  requestId: Schema.String.check(Schema.isNonEmpty()),
+  threadId: Schema.String.check(Schema.isNonEmpty()),
+  threadTitle: Schema.String,
+  terminalId: Schema.String.check(Schema.isNonEmpty()),
+  terminalLabel: Schema.String,
+  access: TerminalAccessKind,
+  reason: Schema.String,
+  /** For a write, the exact text the agent will type. */
+  input: Schema.optional(Schema.String),
+  requestedAt: Schema.String,
+});
+export type TerminalAccessRequest = typeof TerminalAccessRequest.Type;
+
+export const TerminalAccessRequestsEvent = Schema.Struct({
+  requests: Schema.Array(TerminalAccessRequest),
+});
+export type TerminalAccessRequestsEvent = typeof TerminalAccessRequestsEvent.Type;
+
+/** `once` allows this one request; `terminal` allows it until that shell exits. */
+export const TerminalAccessDecision = Schema.Literals(["deny", "once", "terminal"]);
+export type TerminalAccessDecision = typeof TerminalAccessDecision.Type;
+
+export const TerminalAccessAnswerInput = Schema.Struct({
+  requestId: Schema.String.check(Schema.isNonEmpty()),
+  decision: TerminalAccessDecision,
+});
+export type TerminalAccessAnswerInput = typeof TerminalAccessAnswerInput.Type;

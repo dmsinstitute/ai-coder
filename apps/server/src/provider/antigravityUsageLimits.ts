@@ -77,7 +77,19 @@ const Models = Schema.Struct({
   ),
 });
 
+/** The CLI's file fallback may store a plain OAuth token (Go oauth2.Token) instead of client credentials. */
+const AccessTokenFile = Schema.Struct({
+  access_token: Schema.NonEmptyString,
+  expiry: Schema.optional(Schema.String),
+  refresh_token: Schema.optional(Schema.String),
+  project_id: Schema.optional(Schema.String),
+});
 const decodeTokenFile = Schema.decodeEffect(Schema.fromJsonString(TokenFile));
+const decodeAccessTokenFile = Schema.decodeEffect(Schema.fromJsonString(AccessTokenFile));
+const maxTokenFileBytes = 64 * 1024;
+type StoredToken =
+  | { readonly kind: "refresh"; readonly token: typeof TokenFile.Type }
+  | { readonly kind: "access"; readonly token: typeof AccessTokenFile.Type };
 const decodeTokenResponse = Schema.decodeUnknownEffect(TokenResponse);
 const decodeUserInfo = Schema.decodeUnknownEffect(UserInfo);
 const decodeSummary = Schema.decodeUnknownEffect(Summary);
@@ -217,7 +229,38 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
   const crypto = yield* Digest.Digest;
   const platform = yield* HostProcess.Platform;
   const architecture = yield* HostProcess.Architecture;
-  const tokenPath = path.join(input.profileDirectory, "antigravity-acp", "acp_token.json");
+  const acpDirectory = path.join(input.profileDirectory, "antigravity-acp");
+  const tokenPath = path.join(acpDirectory, "acp_token.json");
+  const parseToken = (text: string): Effect.Effect<StoredToken | undefined> =>
+    decodeTokenFile(text).pipe(
+      Effect.map((token): StoredToken => ({ kind: "refresh", token })),
+      Effect.catch(() =>
+        decodeAccessTokenFile(text).pipe(
+          Effect.map((token): StoredToken => ({ kind: "access", token })),
+        ),
+      ),
+      Effect.orElseSucceed(() => undefined),
+    );
+  // Newer CLIs name their file-storage token differently; take the first JSON file holding one.
+  const findToken = Effect.gen(function* () {
+    const candidates = [tokenPath];
+    for (const directory of [acpDirectory, input.profileDirectory]) {
+      const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
+      for (const name of names.toSorted()) {
+        const candidate = path.join(directory, name);
+        if (name.endsWith(".json") && !candidates.includes(candidate)) candidates.push(candidate);
+      }
+    }
+    for (const candidate of candidates) {
+      const info = yield* fs.stat(candidate).pipe(Effect.option);
+      if (Option.isNone(info) || info.value.type !== "File") continue;
+      if (Number(info.value.size) > maxTokenFileBytes) continue;
+      const text = yield* fs.readFileString(candidate).pipe(Effect.orElseSucceed(() => ""));
+      const token = yield* parseToken(text);
+      if (token) return token;
+    }
+    return undefined;
+  });
   let cached:
     | { fingerprint: string; account: string; accessToken: string; expiresAt: number }
     | undefined;
@@ -236,7 +279,8 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     if (input.authMethod !== "oauth-personal" && input.authMethod !== "oauth-business") {
       return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
     }
-    if (!(yield* fs.exists(tokenPath))) {
+    const stored = yield* findToken;
+    if (stored === undefined) {
       cached = undefined;
       return makeUnavailableUsageLimits({
         checkedAt,
@@ -244,21 +288,53 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
         message: "Sign in with Google to see Antigravity limits.",
       });
     }
-    const token = yield* fs.readFileString(tokenPath).pipe(Effect.flatMap(decodeTokenFile));
-    const fingerprint = yield* sha256(
-      `${token.client_id}\0${token.refresh_token}\0${token.project_id ?? ""}`,
-    );
     const now = yield* Clock.currentTimeMillis;
     let accessToken: string;
     let account: string;
-    if (cached?.fingerprint !== fingerprint || cached.expiresAt <= now + 60_000) {
+    if (stored.kind === "access") {
+      const expiresAt = stored.token.expiry ? Date.parse(stored.token.expiry) : Number.NaN;
+      if (Number.isFinite(expiresAt) && expiresAt <= now + 60_000) {
+        return makeUnavailableUsageLimits({
+          checkedAt,
+          reason: "probeFailed",
+          message: "Antigravity's sign-in is refreshing. Open a Gemini chat to update its limits.",
+        });
+      }
+    }
+    const token =
+      stored.kind === "refresh"
+        ? stored.token
+        : { project_id: stored.token.project_id };
+    const fingerprint = yield* sha256(
+      stored.kind === "refresh"
+        ? `${stored.token.client_id}\0${stored.token.refresh_token}\0${stored.token.project_id ?? ""}`
+        : `access\0${stored.token.refresh_token || stored.token.access_token}`,
+    );
+    if (stored.kind === "access") {
+      accessToken = stored.token.access_token;
+      account =
+        cached?.fingerprint === fingerprint && cached.accessToken === accessToken
+          ? cached.account
+          : yield* request(
+              HttpClientRequest.get("https://www.googleapis.com/oauth2/v2/userinfo").pipe(
+                HttpClientRequest.setHeaders({ Authorization: `Bearer ${accessToken}` }),
+              ),
+            ).pipe(
+              Effect.flatMap(antigravityAccountFingerprint),
+              Effect.orElseSucceed(() => fingerprint),
+            );
+      if (generation === startedGeneration) {
+        cached = { fingerprint, account, accessToken, expiresAt: Number.POSITIVE_INFINITY };
+      }
+    } else if (cached?.fingerprint !== fingerprint || cached.expiresAt <= now + 60_000) {
       cached = undefined;
+      const refreshToken = stored.token;
       const refreshed = yield* request(
         HttpClientRequest.post("https://oauth2.googleapis.com/token").pipe(
           HttpClientRequest.bodyUrlParams({
-            client_id: token.client_id,
-            client_secret: token.client_secret,
-            refresh_token: token.refresh_token,
+            client_id: refreshToken.client_id,
+            client_secret: refreshToken.client_secret,
+            refresh_token: refreshToken.refresh_token,
             grant_type: "refresh_token",
           }),
         ),

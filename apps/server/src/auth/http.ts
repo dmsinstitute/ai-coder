@@ -451,7 +451,14 @@ export const layer = HttpApiBuilder.group(
             yield* annotateEnvironmentRequest(args.endpoint.name);
             const session = yield* EnvironmentAuthenticatedPrincipal;
             yield* appendCredentialResponseHeaders;
-            return yield* serverAuth.issueWebSocketTicket(session);
+            // Private fork: a T3 Connect session never gets the unbound, any-route ticket; it gets
+            // the RPC ticket bound to its proof key instead.
+            return yield* serverAuth.issueWebSocketTicket(
+              session,
+              session.subject === EnvironmentAuth.CLOUD_CONNECT_SUBJECT
+                ? { use: "rpc" }
+                : undefined,
+            );
           },
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
             failEnvironmentInternal("websocket_ticket_issuance_failed", error),

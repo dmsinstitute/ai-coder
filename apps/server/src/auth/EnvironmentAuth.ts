@@ -58,6 +58,21 @@ export const INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT = "administrative-bootstr
 /** Sessions and pairing links T3 Connect minted for a device signed in to the linked account. */
 export const CLOUD_CONNECT_SUBJECT = "cloud-connect";
 
+/**
+ * Private fork: sessions that arrive through T3 Connect never get access:write, whatever scopes
+ * they were issued with. T3's relay and its Cloudflare tunnel sit inside those connections, so
+ * approving devices, revoking access and changing the approval setting stay with sessions made on
+ * this machine, the LAN or Tailscale (or `t3 auth approve`).
+ */
+export function effectiveSessionScopes(
+  subject: string,
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+): ReadonlyArray<AuthEnvironmentScope> {
+  return subject === CLOUD_CONNECT_SUBJECT
+    ? scopes.filter((scope) => scope !== AuthAccessWriteScope)
+    : scopes;
+}
+
 export interface IssuedPairingLink {
   readonly id: string;
   readonly credential: string;
@@ -807,7 +822,7 @@ export const make = Effect.gen(function* () {
         sessionId: session.sessionId,
         subject: session.subject,
         method: session.method,
-        scopes: session.scopes,
+        scopes: effectiveSessionScopes(session.subject, session.scopes),
         ...(session.proofKeyThumbprint ? { proofKeyThumbprint: session.proofKeyThumbprint } : {}),
         ...(session.expiresAt ? { expiresAt: session.expiresAt } : {}),
       })),
@@ -1217,7 +1232,7 @@ export const make = Effect.gen(function* () {
       }
     }
     const issued = yield* createPairingLink({
-      scopes: AuthStandardClientScopes,
+      scopes: effectiveSessionScopes(CLOUD_CONNECT_SUBJECT, AuthStandardClientScopes),
       subject: CLOUD_CONNECT_SUBJECT,
       // Long enough for someone to notice the request and approve it.
       ttl: mustWait ? Duration.minutes(10) : Duration.minutes(2),
@@ -1509,7 +1524,7 @@ export const make = Effect.gen(function* () {
             sessionId: session.sessionId,
             subject: session.subject,
             method: session.method,
-            scopes: session.scopes,
+            scopes: effectiveSessionScopes(session.subject, session.scopes),
             ...(session.proofKeyThumbprint
               ? { proofKeyThumbprint: session.proofKeyThumbprint }
               : {}),

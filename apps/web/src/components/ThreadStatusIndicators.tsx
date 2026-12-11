@@ -1,4 +1,5 @@
 import { pipe } from "effect/Function";
+import { useHideGit } from "../hooks/useHideGit";
 import {
   scopeProjectRef,
   scopedThreadKey,
@@ -258,7 +259,7 @@ export function ThreadPullRequestBadgeControl({
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
 }) {
   const presentation = resolveThreadPullRequestBadgePresentation({ badge, number, url, status });
-  if (presentation === null) return null;
+  if (useHideGit() || presentation === null) return null;
   return (
     <PullRequestBadge
       render={render}
@@ -362,12 +363,13 @@ export function ThreadPullRequestsMiniList({
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   onOpenPullRequest?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void;
 }) {
+  const hideGit = useHideGit();
   const lines = pipe(
     visibleThreadPullRequests(pullRequests),
     resolveThreadPullRequestChains,
     pullRequestListLines,
   );
-  if (lines.length === 0) return null;
+  if (hideGit || lines.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1">
       {lines.map((line) => {
@@ -605,8 +607,9 @@ export function ThreadWorktreeIndicator({
 }: {
   thread: Pick<SidebarThreadSummary, "id" | "branch" | "worktreePath">;
 }) {
+  const hideGit = useHideGit();
   const worktreePath = thread.worktreePath?.trim();
-  if (!worktreePath) {
+  if (hideGit || !worktreePath) {
     return null;
   }
 

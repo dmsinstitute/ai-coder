@@ -57,6 +57,12 @@ const browserHelperSource =
   `"${ANTIGRAVITY_AUTH_BROWSER_MARKER}"+JSON.stringify(process.argv[1])+"\\n",` +
   `()=>process.exit(0))`;
 const browserPreflightUrl = "https://example.invalid/t3-antigravity-browser-preflight";
+/**
+ * The CLI ignores AGY_ACP_FORCE_FILE_STORAGE and keeps the Google sign-in in one fixed keyring
+ * entry, so every instance shared one account. An unreachable session bus makes it fall back to
+ * file storage inside the instance's own gemini-dir.
+ */
+const unreachableSessionBus = "unix:path=/nonexistent/t3-antigravity-no-keyring";
 
 const removedEnvironmentKeys = new Set([
   "GEMINI_API_KEY",
@@ -72,6 +78,7 @@ const removedEnvironmentKeys = new Set([
   "AGY_ACP_ENABLE_OAUTH",
   "GEMINI_HOME",
   "AGY_ACP_FORCE_FILE_STORAGE",
+  "DBUS_SESSION_BUS_ADDRESS",
   "ANTIGRAVITY_HARNESS_PATH",
   "BROWSER",
   "PYTHONUNBUFFERED",
@@ -223,6 +230,7 @@ function antigravityEnvironment(
       : {}),
     GEMINI_HOME: profile.geminiHome,
     AGY_ACP_FORCE_FILE_STORAGE: "1",
+    ...(profile.platform === "linux" ? { DBUS_SESSION_BUS_ADDRESS: unreachableSessionBus } : {}),
     BROWSER: profile.browserCommand,
     PYTHONUNBUFFERED: "1",
     ELECTRON_RUN_AS_NODE: "1",

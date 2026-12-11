@@ -2112,7 +2112,7 @@ effectIt.effect("sends new steering text when restarting a manual continuation",
   }),
 );
 
-effectIt.effect("refuses unsupported resume instead of manufacturing a user prompt", () =>
+effectIt.effect("continues with a Continue message where native resume is unsupported", () =>
   Effect.gen(function* () {
     const harness = makeLocalCommandHarness({
       text: "",
@@ -2121,20 +2121,13 @@ effectIt.effect("refuses unsupported resume instead of manufacturing a user prom
       sideChat: { contextRun: "delivered" },
     });
     yield* harness.start;
-    expect(harness.startTurn).not.toHaveBeenCalled();
-    expect(harness.startRootRun).not.toHaveBeenCalled();
-    expect(harness.settledRuns).toEqual(["failed"]);
-    expect(harness.projection().turnItems).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          type: "error",
-          failure: expect.objectContaining({
-            message:
-              "This provider cannot resume without a new message. Send a message to continue.",
-          }),
-        }),
-      ]),
-    );
+    // Private fork: instead of failing with "Send a message to continue", the turn starts with
+    // a plain Continue message and no native resume.
+    expect(harness.startTurn).toHaveBeenCalledTimes(1);
+    const turn = harness.startTurn.mock.calls[0]![0];
+    expect(turn.resume === true).toBe(false);
+    expect(turn.message.text).toContain("Continue where you left off.");
+    expect(harness.settledRuns).not.toContain("failed");
   }),
 );
 

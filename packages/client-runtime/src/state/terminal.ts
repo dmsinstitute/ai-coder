@@ -18,6 +18,7 @@ import {
   type AtomCommand,
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
+  createEnvironmentRpcSubscriptionAtomFamily,
   createEnvironmentSubscriptionAtomFamily,
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -94,6 +95,15 @@ export function createTerminalEnvironmentAtoms<R, E>(
           // The scan seed is not an authoritative empty server snapshot.
           Stream.drop(1),
         ),
+    }),
+    // Private fork: agents' requests to use a terminal, shown as a popup.
+    accessRequests: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:terminal:access-requests",
+      tag: WS_METHODS.subscribeTerminalAccessRequests,
+    }),
+    answerAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:terminal:answer-access",
+      tag: WS_METHODS.terminalAccessAnswer,
     }),
     open: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:terminal:open",

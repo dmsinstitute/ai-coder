@@ -1,3 +1,4 @@
+import * as FelResponse from "../provider/felResponse.ts";
 import {
   NodeId,
   CommandId,
@@ -568,28 +569,45 @@ export const layer: Layer.Layer<
                   nodeId: input.event.subagent.id,
                 }),
               ];
-            case "message.updated":
+            case "message.updated": {
+              let message = input.event.message;
+              if (message.role === "assistant") {
+                const fel = yield* FelResponse.repliesForThread(message.threadId);
+                if (fel !== null) {
+                  // Partial text is held back: only a finished reply can be checked.
+                  if (message.streaming) return [];
+                  message = { ...message, text: yield* FelResponse.enforce(fel, message.text) };
+                }
+              }
               return [
                 yield* makeDomainEvent(input, {
                   type: "message.updated",
-                  threadId: input.event.message.threadId,
-                  payload: input.event.message,
+                  threadId: message.threadId,
+                  payload: message,
                   runId: input.event.message.runId,
                   nodeId: input.event.message.nodeId,
                 }),
               ];
-            case "turn_item.updated":
+            }
+            case "turn_item.updated": {
+              let turnItem = input.event.turnItem;
+              if (turnItem.type === "assistant_message") {
+                const fel = yield* FelResponse.repliesForThread(turnItem.threadId);
+                if (fel !== null) {
+                  if (turnItem.streaming) return [];
+                  turnItem = { ...turnItem, text: yield* FelResponse.enforce(fel, turnItem.text) };
+                }
+              }
               return [
                 yield* makeDomainEvent(input, {
                   type: "turn-item.updated",
-                  threadId: input.event.turnItem.threadId,
-                  payload: boundFileChangeForStorage(
-                    stripUnservedToolOutputImageBytes(input.event.turnItem),
-                  ),
+                  threadId: turnItem.threadId,
+                  payload: boundFileChangeForStorage(stripUnservedToolOutputImageBytes(turnItem)),
                   runId: input.event.turnItem.runId,
                   nodeId: input.event.turnItem.nodeId,
                 }),
               ];
+            }
             case "runtime_request.updated":
               return [
                 yield* makeDomainEvent(input, {

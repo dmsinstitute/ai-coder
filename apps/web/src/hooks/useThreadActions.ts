@@ -6,7 +6,10 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { canSnooze, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import {
+  threadRuntimeCanArchive,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -26,7 +29,7 @@ import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../component
 import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentServerConfigsAtom } from "../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
@@ -61,6 +64,7 @@ import { showThreadUndoNotice } from "./showThreadUndoNotice";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+import { chatGroupTagChanges } from "../components/sidebar/chatGroups";
 
 export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveBlockedError>()(
   "ThreadArchiveBlockedError",
@@ -248,6 +252,15 @@ function clearDeletedThreadPanelState(ref: ScopedThreadRef) {
   usePreviewMiniPlayerStore.getState().removeThread(ref);
 }
 
+/** Whether a thread's replies must be FEL; undefined when its server has no FEL replies setting. */
+export function readThreadFelReplies(threadRef: ScopedThreadRef): boolean | undefined {
+  const settings = appAtomRegistry
+    .get(environmentServerConfigsAtom)
+    .get(threadRef.environmentId)?.settings;
+  if (settings?.threadFelResponsePolicies === undefined) return undefined;
+  return (settings.threadFelResponsePolicies[threadRef.threadId] ?? null) !== null;
+}
+
 /** A No project thread that already has its own folder, on a server that can promote it. */
 export function canTurnThreadIntoProject(threadRef: ScopedThreadRef): boolean {
   const thread = readThreadShell(threadRef);
@@ -276,6 +289,9 @@ function threadOperationFailure(target: ScopedThreadRef) {
 }
 
 export function useThreadActions() {
+  const updateServerSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    reportFailure: false,
+  });
   const archiveThreadMutation = useOrchestrationCommand(threadEnvironment.archive, {
     reportFailure: false,
   });
@@ -298,6 +314,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
+    reportFailure: false,
+  });
+  const setThreadTagMutation = useOrchestrationCommand(threadEnvironment.setTag, {
     reportFailure: false,
   });
   const reorderPinnedThreadMutation = useOrchestrationCommand(threadEnvironment.reorderPin, {
@@ -746,6 +765,43 @@ export function useThreadActions() {
     });
   };
 
+  /** Move a thread into a sidebar chat group, or out of every group when `group` is null. */
+  const setThreadChatGroup = async (
+    target: ScopedThreadRef,
+    thread: EnvironmentThreadShell,
+    group: string | null,
+  ) => {
+    for (const change of chatGroupTagChanges(thread, group)) {
+      const result = await setThreadTagMutation({
+        environmentId: target.environmentId,
+        input: { threadId: target.threadId, ...change },
+      });
+      if (result._tag === "Failure") return result;
+    }
+    return AsyncResult.success(undefined);
+  };
+
+  /** Require FEL replies in a thread, using the server's FEL world model, or stop requiring them. */
+  const setThreadFelReplies = async (target: ScopedThreadRef, required: boolean) => {
+    const settings = appAtomRegistry
+      .get(environmentServerConfigsAtom)
+      .get(target.environmentId)?.settings;
+    const worldModelPath = settings?.felWorldModelPath.trim() ?? "";
+    if (required && worldModelPath === "") {
+      return AsyncResult.failure(
+        Cause.fail(new Error("Set the FEL world model folder in Settings first.")),
+      );
+    }
+    return updateServerSettings({
+      environmentId: target.environmentId,
+      input: {
+        patch: {
+          threadFelResponsePolicies: { [target.threadId]: required ? { worldModelPath } : null },
+        },
+      },
+    });
+  };
+
   const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string } = {}) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1029,6 +1085,8 @@ export function useThreadActions() {
     reorderActiveThread,
     markThreadUnread,
     setThreadAutoSettle,
+    setThreadChatGroup,
+    setThreadFelReplies,
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
         environmentId: target.environmentId,

@@ -103,4 +103,45 @@ describe("watchManagedTunnelOrigin", () => {
       expect(result.registeredAtMinute).toEqual([1, 5, 9]);
     }),
   );
+
+  it.effect("stops the tunnel when any ingress rule routes to another local service", () =>
+    Effect.gen(function* () {
+      let stops = 0;
+      let registrations = 0;
+      const fiber = yield* watchManagedTunnelOrigin({
+        localOrigin,
+        // The hostname rule still points here, but another rule exposes SSH.
+        readIngressOrigin: Effect.succeed(localOrigin),
+        readIngressServices: Effect.succeed([localOrigin, "ssh://localhost:22", "http_status:404"]),
+        stop: Effect.sync(() => {
+          stops += 1;
+        }),
+        register: Effect.sync(() => {
+          registrations += 1;
+        }),
+      }).pipe(Effect.forkChild);
+      yield* TestClock.adjust("1 minute");
+      yield* Fiber.interrupt(fiber);
+      expect(stops).toBe(1);
+      expect(registrations).toBe(1);
+    }),
+  );
+
+  it.effect("keeps the tunnel when every rule routes here or to a status page", () =>
+    Effect.gen(function* () {
+      let stops = 0;
+      const fiber = yield* watchManagedTunnelOrigin({
+        localOrigin,
+        readIngressOrigin: Effect.succeed(localOrigin),
+        readIngressServices: Effect.succeed([`${localOrigin}/`, "http_status:404"]),
+        stop: Effect.sync(() => {
+          stops += 1;
+        }),
+        register: Effect.void,
+      }).pipe(Effect.forkChild);
+      yield* TestClock.adjust("3 minutes");
+      yield* Fiber.interrupt(fiber);
+      expect(stops).toBe(0);
+    }),
+  );
 });

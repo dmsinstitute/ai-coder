@@ -61,6 +61,18 @@ import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
 import { ProviderEnvironmentSection } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
+import {
+  ANTHROPIC_PLAN_DRAFT,
+  ClaudePlanSection,
+  CodingPlanShortcuts,
+  claudePlanDraftFor,
+} from "./ClaudePlanSection";
+import {
+  CLAUDE_COMPATIBLE_PLANS,
+  claudePlanDraftError,
+  claudePlanInstanceSettings,
+  findClaudeCompatiblePlan,
+} from "./claudeCompatiblePlans";
 
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
@@ -169,6 +181,10 @@ export function AddProviderInstanceDialog({
     isManagedDriverAllowed(managedPolicy, option.driverKind),
   );
   const acpRegistryAllowed = isManagedDriverAllowed(managedPolicy, ACP_REGISTRY_DRIVER_KIND);
+  const claudeAllowed = isManagedDriverAllowed(
+    managedPolicy,
+    ProviderDriverKind.make("claudeAgent"),
+  );
   const [driver, setDriver] = useState<ProviderDriverKind>(
     () =>
       (featuredDriverOptions[0] ?? moreDriverOptions[0])?.driverKind ??
@@ -187,6 +203,7 @@ export function AddProviderInstanceDialog({
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [createdInstanceId, setCreatedInstanceId] = useState<ProviderInstanceId | null>(null);
+  const [claudePlan, setClaudePlan] = useState(ANTHROPIC_PLAN_DRAFT);
 
   // Reserve Codex/Claude default ids because they run before configuration; other unconfigured slots are
   // available.
@@ -265,6 +282,8 @@ export function AddProviderInstanceDialog({
     setIsManualAcpConfiguration(false);
     setHasAttemptedSubmit(false);
   };
+  const isClaude = driver === "claudeAgent";
+  const claudePlanError = isClaude ? claudePlanDraftError(claudePlan) : null;
   const setIdentityDraft = (update: Partial<ProviderIdentityDraft>) => {
     setIdentityByDriver((existing) => ({
       ...existing,
@@ -375,11 +394,15 @@ export function AddProviderInstanceDialog({
     if (isSaving || createdInstanceId) return;
     setHasAttemptedSubmit(true);
     if (instanceIdError !== null || (isAcpRegistry && acpSelectionError !== null)) return;
+    if (claudePlanError !== null) return;
+    const planSettings = isClaude ? claudePlanInstanceSettings(claudePlan) : null;
 
     const config =
       driver === "codex"
         ? { ...configByDriver[driver], setupMode: "existing" }
-        : (configByDriver[driver] ?? {});
+        : planSettings !== null
+          ? { ...configByDriver[driver], customModels: planSettings.customModels }
+          : (configByDriver[driver] ?? {});
     const hasConfig = Object.keys(config).length > 0;
     const normalizedAccentColor = normalizeProviderAccentColor(accentColor);
 
@@ -390,6 +413,7 @@ export function AddProviderInstanceDialog({
       ...(normalizedAccentColor ? { accentColor: normalizedAccentColor } : {}),
       ...(hasConfig ? { config } : {}),
       ...(isLocalAcp && localEnvironment.length > 0 ? { environment: localEnvironment } : {}),
+      ...(planSettings !== null ? { environment: planSettings.environment } : {}),
     };
     const brandedId = ProviderInstanceId.make(instanceId);
     setIsSaving(true);
@@ -484,6 +508,28 @@ export function AddProviderInstanceDialog({
                   aria-labelledby="add-instance-driver-label"
                 />
                 <MultipleAccountsNote environmentId={environmentId} driver={driver} />
+                {claudeAllowed ? (
+                  <CodingPlanShortcuts
+                    disabled={isPreparingRegistryAgent}
+                    onPick={(planId) => {
+                      const claudeDriver = ProviderDriverKind.make("claudeAgent");
+                      setDriver(claudeDriver);
+                      setIsManualAcpConfiguration(false);
+                      setHasAttemptedSubmit(false);
+                      setClaudePlan((current) => claudePlanDraftFor(planId, current));
+                      setIdentityByDriver((existing) => ({
+                        ...existing,
+                        [claudeDriver]: {
+                          label: findClaudeCompatiblePlan(planId)?.label ?? "Claude",
+                          accentColor: existing[claudeDriver]?.accentColor ?? "",
+                          instanceIdOverride: null,
+                        },
+                      }));
+                      // Label and ID are filled from the plan, so go straight to the key.
+                      setWizardStep(2);
+                    }}
+                  />
+                ) : null}
               </div>
 
               {wizardStep === 0 && (moreDriverOptions.length > 0 || acpRegistryAllowed) ? (
@@ -689,6 +735,25 @@ export function AddProviderInstanceDialog({
                 />
               </SettingsGroup>
 
+              {isClaude && wizardStep === 2 ? (
+                <ClaudePlanSection
+                  draft={claudePlan}
+                  error={hasAttemptedSubmit ? claudePlanError : null}
+                  onChange={(next) => {
+                    // Name the instance after the plan until the user names it.
+                    const planLabels = new Set([
+                      driverOption.label,
+                      ...CLAUDE_COMPATIBLE_PLANS.map((plan) => plan.label),
+                    ]);
+                    if (next.planId !== claudePlan.planId && planLabels.has(label)) {
+                      setIdentityDraft({
+                        label: findClaudeCompatiblePlan(next.planId)?.label ?? driverOption.label,
+                      });
+                    }
+                    setClaudePlan(next);
+                  }}
+                />
+              ) : null}
               {!isAcpRegistry && driverSettingsFields.length > 0 ? (
                 <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
                   <ProviderSettingsForm

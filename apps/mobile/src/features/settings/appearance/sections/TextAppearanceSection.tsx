@@ -11,6 +11,11 @@ import {
 } from "../components/AppearancePreviews";
 import { FontSizeSliderRow } from "../components/FontSizeSliderRow";
 import { SettingsSwitchRow } from "../../components/SettingsSwitchRow";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import * as Exit from "effect/Exit";
+import { AsyncResult } from "effect/reactivity";
+import { setHapticsEnabled } from "../../../../lib/haptics";
+import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../../../state/preferences";
 
 export function TextAppearanceSection() {
   const { isReady, appearance, setBaseFontSize, mathRenderingEnabled, setMathRenderingEnabled } =
@@ -38,6 +43,32 @@ export function TextAppearanceSection() {
         value={mathRenderingEnabled}
         onValueChange={setMathRenderingEnabled}
       />
+      <VibrateOnTapsSetting />
     </SettingsSection>
+  );
+}
+
+/** Private fork: turns off every tap vibration in the app. */
+function VibrateOnTapsSetting() {
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomSet(updateMobilePreferencesAtom, { mode: "promiseExit" });
+  const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
+  const enabled = AsyncResult.isSuccess(preferences)
+    ? preferences.value.hapticsEnabled !== false
+    : true;
+  const change = (value: boolean) => {
+    setHapticsEnabled(value);
+    void savePreferences({ hapticsEnabled: value }).then((exit) => {
+      if (Exit.isFailure(exit)) setHapticsEnabled(!value);
+    });
+  };
+  return (
+    <SettingsSwitchRow
+      disabled={!ready}
+      icon="bell.badge"
+      label="Vibrate on taps"
+      value={enabled}
+      onValueChange={change}
+    />
   );
 }

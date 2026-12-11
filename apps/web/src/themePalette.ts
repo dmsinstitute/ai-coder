@@ -946,8 +946,8 @@ export function createVividThemeColors(
     sidebarMutedForeground: themeRgbToThemeColor(standardMutedThemeText(sidebarRgb, textRgb)),
     sidebarControlSurface: themeColor(surfaceAt(dark ? 0.1 : 0.07, tintC * 1.5)),
     sidebarRowHover: themeColor(surfaceAt(dark ? 0.08 : 0.06, Math.min(0.08, accent.C * 0.45))),
-    sidebarRowActive: themeColor(surfaceAt(dark ? 0.12 : 0.09, Math.min(0.1, accent.C * 0.55))),
-    sidebarRowSelected: themeColor(surfaceAt(dark ? 0.14 : 0.1, Math.min(0.11, accent.C * 0.6))),
+    sidebarRowActive: themeColor(surfaceAt(dark ? 0.22 : 0.18, Math.min(0.1, accent.C * 0.55))),
+    sidebarRowSelected: themeColor(surfaceAt(dark ? 0.18 : 0.14, Math.min(0.11, accent.C * 0.6))),
     sidebarBorder: themeColor(surfaceAt(dark ? 0.17 : 0.12, Math.min(0.08, accent.C * 0.4))),
     terminalBackground: themeRgbToThemeColor(canvasRgb),
     terminalForeground: themeRgbToThemeColor(textRgb),
@@ -1176,7 +1176,6 @@ export function updateThemeColorFamily(
       return {
         ...colors,
         sidebarRowHover: colorOf(mixThemeRgbColors(sidebar, selectedOnSidebar, 0.5)),
-        sidebarRowActive: colorOf(mixThemeRgbColors(sidebar, selectedOnSidebar, 0.8)),
         sidebarRowSelected: normalized,
       };
     }

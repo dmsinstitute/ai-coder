@@ -81,6 +81,7 @@ import {
 } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
+import { UsageLimitFallbackOrderEditor } from "./UsageLimitFallbackOrderEditor";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -496,6 +497,13 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? ["Working section"]
       : []),
+    ...(settings.hideGit !== DEFAULT_UNIFIED_SETTINGS.hideGit ? ["Hide Git"] : []),
+    ...(settings.sidebarChatGroupsEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarChatGroupsEnabled
+      ? ["Chat groups"]
+      : []),
+    ...(settings.sidebarThreadDividers !== DEFAULT_UNIFIED_SETTINGS.sidebarThreadDividers
+      ? ["Dividers between chats"]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? ["Auto-settle inactive threads"]
       : []),
@@ -508,6 +516,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.autoResumeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads
       ? ["Resume after usage limits"]
+      : []),
+    ...(settings.switchLimitedThreadAccounts !==
+    DEFAULT_UNIFIED_SETTINGS.switchLimitedThreadAccounts
+      ? ["Switch accounts and providers on usage limits"]
       : []),
     ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? ["Snooze until limits reset"]
@@ -677,10 +689,14 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      hideGit: DEFAULT_UNIFIED_SETTINGS.hideGit,
+      sidebarChatGroupsEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarChatGroupsEnabled,
+      sidebarThreadDividers: DEFAULT_UNIFIED_SETTINGS.sidebarThreadDividers,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
+      switchLimitedThreadAccounts: DEFAULT_UNIFIED_SETTINGS.switchLimitedThreadAccounts,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
@@ -900,6 +916,25 @@ export function GeneralSettingsPanel() {
           }
         />
         <SettingsRow
+          {...setting("hide-git")}
+          description="Hide branches, worktrees, git actions and pull requests across the app. Agents can still use git themselves."
+          resetAction={
+            settings.hideGit !== DEFAULT_UNIFIED_SETTINGS.hideGit ? (
+              <SettingResetButton
+                label="hide git"
+                onClick={() => updateSettings({ hideGit: DEFAULT_UNIFIED_SETTINGS.hideGit })}
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.hideGit}
+              onCheckedChange={(checked) => updateSettings({ hideGit: Boolean(checked) })}
+              aria-label="Hide Git"
+            />
+          }
+        />
+        <SettingsRow
           {...setting("working-shelf")}
           description={
             <T>
@@ -927,6 +962,57 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
               aria-label={gt("Working section")}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("chat-groups")}
+          description="Show active chats under named groups. Right-click a chat and choose Move to group to file it. The boring sidebar in Labs groups by project instead."
+          resetAction={
+            settings.sidebarChatGroupsEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarChatGroupsEnabled ? (
+              <SettingResetButton
+                label="chat groups"
+                onClick={() =>
+                  updateSettings({
+                    sidebarChatGroupsEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarChatGroupsEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarChatGroupsEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarChatGroupsEnabled: Boolean(checked) })
+              }
+              aria-label="Chat groups"
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("thread-dividers")}
+          description="Draw a thin line between chats in the sidebar."
+          resetAction={
+            settings.sidebarThreadDividers !== DEFAULT_UNIFIED_SETTINGS.sidebarThreadDividers ? (
+              <SettingResetButton
+                label="dividers between chats"
+                onClick={() =>
+                  updateSettings({
+                    sidebarThreadDividers: DEFAULT_UNIFIED_SETTINGS.sidebarThreadDividers,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarThreadDividers}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarThreadDividers: Boolean(checked) })
+              }
+              aria-label="Dividers between chats"
             />
           }
         />
@@ -1865,6 +1951,69 @@ export function ThreadsSettingsPanel() {
         />
         <SettingsRow
           serverScoped
+          {...searchableSetting("switch-limited-thread-accounts")}
+          description="Try other accounts first, keeping the model and reasoning level. Then try another provider, using its default model if needed and preserving supported reasoning settings."
+          settingKeys={["switchLimitedThreadAccounts"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["switchLimitedThreadAccounts"]}
+              checked={settings.switchLimitedThreadAccounts}
+              onCheckedChange={(checked) =>
+                updateSettings({ switchLimitedThreadAccounts: Boolean(checked) })
+              }
+              aria-label="Switch accounts and providers on usage limits"
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          {...searchableSetting("usage-limit-fallback-order")}
+          description="When a chat runs out of usage, move it to the next provider and model in this list after the one it was using. A model on the same account counts too. Setting an order turns switching on, even with the switch above off."
+          settingKeys={["usageLimitFallbackOrder"]}
+        >
+          <UsageLimitFallbackOrderEditor
+            order={settings.usageLimitFallbackOrder}
+            onChange={(order) => updateSettings({ usageLimitFallbackOrder: [...order] })}
+          />
+        </SettingsRow>
+        <SettingsRow
+          serverScoped
+          {...searchableSetting("fel-world-model-path")}
+          description="The world model folder whose vocabulary a thread must use when you choose FEL replies: Required in its menu. Each reply is then checked as FEL sentences, one per line, before it is shown."
+          settingKeys={["felWorldModelPath"]}
+          control={
+            <DraftInput
+              size="sm"
+              className="w-full sm:w-72"
+              value={settings.felWorldModelPath}
+              onCommit={(next) => updateSettings({ felWorldModelPath: next.trim() })}
+              normalizeDraft={resolvePastedPath}
+              placeholder="/path/to/world-model"
+              spellCheck={false}
+              aria-label="FEL world model folder"
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          {...searchableSetting("fel-tools-path")}
+          description="The folder holding fel_response.py, World_Model/tools. Leave empty if the fel-wmfs package is installed for python3."
+          settingKeys={["felToolsPath"]}
+          control={
+            <DraftInput
+              size="sm"
+              className="w-full sm:w-72"
+              value={settings.felToolsPath}
+              onCommit={(next) => updateSettings({ felToolsPath: next.trim() })}
+              normalizeDraft={resolvePastedPath}
+              placeholder="Installed package"
+              spellCheck={false}
+              aria-label="FEL tools folder"
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
           {...searchableSetting("snooze-limited-threads")}
           description="Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset."
           settingKeys={["snoozeLimitedThreads"]}
@@ -2222,6 +2371,23 @@ export function MaintenanceSettingsPanel() {
                 updateSettings({ continueThreadsAfterServerUpdate: Boolean(checked) })
               }
               aria-label="Continue threads after restarts"
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("continue-with-message-when-resume-unsupported")}
+          serverScoped
+          settingKeys={["continueWithMessageWhenResumeUnsupported"]}
+          description="Providers that can't resume a cut-short turn on their own, such as Gemini, get an automatic “Continue where you left off” message instead of stopping with “Send a message to continue”."
+          control={
+            <ScopedSwitch
+              settingKeys={["continueWithMessageWhenResumeUnsupported"]}
+              checked={settings.continueWithMessageWhenResumeUnsupported}
+              disabled={!hasServerTargets}
+              onCheckedChange={(checked) =>
+                updateSettings({ continueWithMessageWhenResumeUnsupported: Boolean(checked) })
+              }
+              aria-label="Send Continue to providers without resume"
             />
           }
         />

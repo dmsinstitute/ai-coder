@@ -1,3 +1,4 @@
+import * as FelResponse from "../provider/felResponse.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import {
@@ -72,6 +73,9 @@ import {
   pendingRestartCancelledBackgroundWork,
   restartCancelledBackgroundWorkNote,
 } from "./RestartBackgroundNote.ts";
+
+const CONTINUE_WITHOUT_RESUME_TEXT =
+  "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running."
 
 export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStartError>()(
   "ProviderTurnStartError",
@@ -829,6 +833,22 @@ export const layer: Layer.Layer<
       }
       const session = sessionResult.success;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
+      // Private fork: a provider with no native resume continues with a plain "Continue" message
+      // (unless the user turned that off) instead of failing with "Send a message to continue".
+      const continueByMessage =
+        manualResume &&
+        unsentResumeMessage === undefined &&
+        session.resumeTurn === undefined &&
+        (yield* Effect.serviceOption(ServerSettings.ServerSettingsService).pipe(
+          Effect.flatMap((service) =>
+            Option.isNone(service)
+              ? Effect.succeed(true)
+              : service.value.getSettings.pipe(
+                  Effect.map((settings) => settings.continueWithMessageWhenResumeUnsupported),
+                  Effect.orElseSucceed(() => true),
+                ),
+          ),
+        ));
       const loadFromProvider = Effect.fn("ProviderTurnStartService.loadFromProvider")(function* (
         load: Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapter.ProviderAdapterV2Error>,
       ) {
@@ -845,7 +865,10 @@ export const layer: Layer.Layer<
       let effectiveHandoffs = handoffs;
       let resumeFellBack = false;
       const userText = projectComposerContextForProvider({
-        text: providerMessage.text,
+        text:
+          continueByMessage && providerMessage.text.trim() === ""
+            ? CONTINUE_WITHOUT_RESUME_TEXT
+            : providerMessage.text,
         records: providerMessage.context?.records ?? [],
       });
       // Native goal commands go verbatim; handoff history waits a turn.
@@ -1538,7 +1561,12 @@ export const layer: Layer.Layer<
         legacyInputRunIds,
         budget,
       } = handoffContext;
-      if (manualResume && unsentResumeMessage === undefined && session.resumeTurn === undefined) {
+      if (
+        manualResume &&
+        unsentResumeMessage === undefined &&
+        session.resumeTurn === undefined &&
+        !continueByMessage
+      ) {
         yield* settleStartFailure({
           signal: "resume-unsupported",
           title: "Native resume is unavailable",
@@ -1745,7 +1773,9 @@ export const layer: Layer.Layer<
             sideChatHandoff === undefined || compact || goalCommand
               ? ""
               : sideChatHandoff.summaryText;
-          const context = [delivery.context, sideChatContext, restartNote]
+          const fel = yield* FelResponse.repliesForThread(projection.thread.id);
+          const felInstructions = fel === null ? "" : yield* FelResponse.instructions(fel);
+          const context = [delivery.context, sideChatContext, restartNote, felInstructions]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -1853,7 +1883,7 @@ export const layer: Layer.Layer<
               .filter((turn) => turn.providerThreadId === providerThread.id)
               .map((turn) => turn.ordinal),
           ) + 1,
-        resume: manualResume && unsentResumeMessage === undefined,
+        resume: manualResume && unsentResumeMessage === undefined && !continueByMessage,
         nativeThreadHasTurns:
           nativeInputRunIds.size > 0 ||
           (legacyInputRunIds.size > 0 &&

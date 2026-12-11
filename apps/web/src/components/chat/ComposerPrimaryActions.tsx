@@ -58,6 +58,8 @@ interface ComposerPrimaryActionsProps {
   preserveComposerFocusOnPointerDown?: boolean;
   isEditingQueuedMessage?: boolean;
   onSubmitMessage?: MouseEventHandler<HTMLButtonElement>;
+  /** Private fork: sends with the other running-turn action (queue or steer) from a visible button. */
+  onSubmitAlternate?: () => void;
   onResume?: () => void;
   onPreviousPendingQuestion: () => void;
   onInterrupt: () => void;
@@ -240,6 +242,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   preserveComposerFocusOnPointerDown = false,
   isEditingQueuedMessage = false,
   onSubmitMessage,
+  onSubmitAlternate,
   onResume,
   onPreviousPendingQuestion,
   onInterrupt,
@@ -453,11 +456,57 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     </button>
   );
 
-  const submit = (
-    <Tooltip key="submit">
-      <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
-      <TooltipPopup>{submitTooltip}</TooltipPopup>
+  // Private fork: while an agent runs, both Queue and Steer are one click away.
+  const showAlternate =
+    onSubmitAlternate !== undefined &&
+    isRunning &&
+    canSteer &&
+    !isEditingQueuedMessage &&
+    !showResume &&
+    !compactsBeforeSend &&
+    hasSendableContent;
+  const alternateIsQueue = alternateAction === "queue";
+  const alternateButton = showAlternate ? (
+    <Tooltip key="alternate">
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            data-composer-alternate-send={alternateAction}
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium text-foreground/80 ring-1 ring-inset ring-border outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-64 [&_svg]:pointer-events-none [&_svg]:size-3.5"
+            {...pointerFocusProps}
+            disabled={isSendBusy || isSendDisabled || isEnvironmentUnavailable}
+            aria-label={alternateIsQueue ? "Queue message" : "Steer message"}
+            onClick={(event) => {
+              event.preventDefault();
+              onSubmitAlternate?.();
+            }}
+          />
+        }
+      >
+        {alternateIsQueue ? (
+          <ListPlusIcon aria-hidden="true" />
+        ) : (
+          <CornerUpRightIcon aria-hidden="true" />
+        )}
+        {alternateIsQueue ? "Queue" : "Steer"}
+      </TooltipTrigger>
+      <TooltipPopup>
+        {alternateIsQueue
+          ? "Send after the agent finishes this turn"
+          : "Send now: the agent takes it in during this turn"}
+      </TooltipPopup>
     </Tooltip>
+  ) : null;
+
+  const submit = (
+    <>
+      {alternateButton}
+      <Tooltip key="submit">
+        <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
+        <TooltipPopup>{submitTooltip}</TooltipPopup>
+      </Tooltip>
+    </>
   );
   if (compactTokens === null || hideCompactToggle) {
     return withStopButton(

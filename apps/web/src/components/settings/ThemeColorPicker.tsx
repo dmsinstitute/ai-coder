@@ -9,6 +9,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 export function getThemeRoleLabel(role: ThemeColorRole): string {
   const labels: Partial<Record<ThemeColorRole, string>> = {
     canvas: "Background",
+    sidebarRowActive: "Active chat highlight",
+    sidebarRowSelected: "Selected chats",
     toolbar: "Toolbar background",
     toolbarForeground: "Toolbar text",
     toolbarBorder: "Toolbar border",

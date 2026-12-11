@@ -56,7 +56,8 @@ import { startProviderAuthDelivery } from "./providerAuthDelivery";
 import { getRouter, type AppRouter } from "./router";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
-import { primaryServerConfigAtom } from "./state/server";
+import { environmentServerConfigsAtom, primaryServerConfigAtom } from "./state/server";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { environmentShell } from "./state/shell";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
@@ -166,7 +167,16 @@ function startDocumentTitle(router: AppRouter): void {
         primaryServerVersion:
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
-      projectTitle: project?.title ?? null,
+      // A No project thread's tab shows only the thread, not "No project / …".
+      projectTitle:
+        project === null ||
+        isScratchProject(
+          project,
+          appAtomRegistry.get(environmentServerConfigsAtom).get(project.environmentId)
+            ?.scratchWorkspaceRoot,
+        )
+          ? null
+          : project.title,
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
@@ -208,6 +218,8 @@ function startDocumentTitle(router: AppRouter): void {
   watchOpenThread();
   appAtomRegistry.subscribe(primaryServerConfigAtom, write, { immediate: true });
   appAtomRegistry.subscribe(environmentProjects.projectsAtom, write);
+  // The scratch root arrives with each server config; until then a No project thread looks like a project.
+  appAtomRegistry.subscribe(environmentServerConfigsAtom, write);
   subscribeClientSettings(write);
   router.subscribe("onResolved", updateOpenThread);
   useComposerDraftStore.subscribe(updateOpenThread);

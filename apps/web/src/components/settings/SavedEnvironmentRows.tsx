@@ -746,18 +746,14 @@ function ConfiguredCloudLinkRow({
       {managedTunnelActive && connectDeviceApproval ? (
         <SettingsRow
           title={searchableSetting("connect-device-approval").title}
-          description="Devices that sign in to your T3 Connect account wait until someone already connected here approves them."
+          description="Always on in this fork. New devices wait until you approve them from this machine, the LAN or Tailscale, or with `t3 auth approve`."
           managed={connectDenial}
           control={
             <CloudLinkSwitch
               ariaLabel="Require approval for new T3 Connect devices"
-              checked={connectDeviceApproval.required}
-              disabled={!connectDeviceApproval.canManage}
-              disabledReason={
-                connectDeviceApproval.canManage
-                  ? null
-                  : "Your session does not have permission to manage access."
-              }
+              checked
+              disabled
+              disabledReason="This fork always requires approval for new T3 Connect devices."
               onCheckedChange={(enabled) =>
                 updateEnvironmentSettings({ requireConnectDeviceApproval: enabled })
               }

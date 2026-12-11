@@ -45,6 +45,14 @@ export function getThreadErrorBannerMessage(error: string): string {
     : error;
 }
 
+// A provider's expired or missing login, as the Claude CLI and the API report it.
+const AUTH_FAILURE_PATTERN =
+  /\b401\b|failed to authenticate|re-?authenticate|oauth (?:access )?token|not logged in|please run \/login|unauthorized|invalid api key/i;
+
+export function isAuthFailureError(error: string | null): boolean {
+  return error !== null && AUTH_FAILURE_PATTERN.test(error);
+}
+
 export function getThreadErrorBannerKey(threadKey: string, error: string | null): string | null {
   return error === null ? null : `${threadKey}\u0000${error}`;
 }
@@ -74,13 +82,17 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   onDismiss,
   errorClass,
   errorCode,
+  onSignInAgain,
 }: {
   error: string | null;
   errorClass?: OrchestrationV2ProviderFailureClass | null;
   errorCode?: string | null;
   onDismiss?: () => void;
+  /** Shown for a login failure: opens the provider's sign-in. */
+  onSignInAgain?: (() => void) | null;
 }) {
   if (!error) return null;
+  const signInAgain = onSignInAgain && isAuthFailureError(error) ? onSignInAgain : null;
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
@@ -108,8 +120,13 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
           )}
         </AlertDescription>
-        {(chatGptLimit || onDismiss) && (
+        {(chatGptLimit || signInAgain || onDismiss) && (
           <AlertAction>
+            {signInAgain ? (
+              <Button variant="default" size="sm" onClick={signInAgain}>
+                Sign in again
+              </Button>
+            ) : null}
             {workspaceLimit ? (
               <Button variant="default" size="sm" onClick={copyAdminRequest}>
                 Copy request for admin

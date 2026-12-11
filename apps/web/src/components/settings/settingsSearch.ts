@@ -318,7 +318,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "theme",
     title: "Themes",
     to: "/settings/appearance",
-    searchTerms: ["appearance colors palette custom import"],
+    searchTerms: [
+      "appearance colors palette custom import sidebar active selected chat highlight contrast",
+    ],
     targetId: "appearance",
   },
   {
@@ -458,6 +460,48 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Resume after usage limits",
     to: "/settings/threads",
     searchTerms: ["usage quota rate limit reset recover continue"],
+  },
+  {
+    id: "switch-limited-thread-accounts",
+    title: "Switch accounts and providers on usage limits",
+    to: "/settings/threads",
+    searchTerms: ["usage quota rate limit account fallback failover another login continue"],
+  },
+  {
+    id: "usage-limit-fallback-order",
+    title: "Usage limit fallback order",
+    to: "/settings/threads",
+    searchTerms: ["usage limit fallback order failover switch provider model priority next"],
+  },
+  {
+    id: "fel-world-model-path",
+    title: "FEL world model",
+    to: "/settings/threads",
+    searchTerms: ["fel formal english language world model wm strict replies vocabulary"],
+  },
+  {
+    id: "fel-tools-path",
+    title: "FEL tools folder",
+    to: "/settings/threads",
+    searchTerms: ["fel formal english language checker python wmfs tools"],
+  },
+  {
+    id: "chat-groups",
+    title: "Chat groups",
+    to: "/settings/general",
+    searchTerms: ["sidebar group folder organize sort move chats threads categories"],
+  },
+  {
+    id: "thread-dividers",
+    title: "Dividers between chats",
+    to: "/settings/general",
+    searchTerms: ["sidebar separator line border rows threads chats"],
+  },
+  {
+    id: "hide-git",
+    title: "Hide Git",
+    to: "/settings/general",
+    searchTerms: ["git branch worktree pull request commit push version control hide"],
   },
   {
     id: "working-shelf",
@@ -784,6 +828,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "continue-with-message-when-resume-unsupported",
+    title: "Send Continue to providers without resume",
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: ["gemini antigravity resume continue message automatically cut short restart"],
+  },
+  {
     id: "keep-awake-while-agents-work",
     title: "Keep awake while agents work",
     to: "/settings/maintenance",
@@ -1015,6 +1066,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "scheduled-tasks",
     title: "Scheduled tasks",
     to: "/settings/scheduled-tasks",
+  },
+  {
+    id: "agent-terminal-access",
+    title: "Agent terminal access",
+    to: "/settings/browser",
+    scope: "environment-defaults",
+    searchTerms: ["terminal shell read type popup approve agent access allow"],
   },
   {
     id: "agent-browser-access",

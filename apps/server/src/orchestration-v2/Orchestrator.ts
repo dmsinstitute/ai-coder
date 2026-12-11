@@ -7947,9 +7947,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
       ...(freshContext ? sessionsReleasedByFreshContext(projection, activeProviderThread) : []),
     ]);
+    // A provider that hit its usage limit cannot finish its background work, and its probes can
+    // report stale state, so it must not block switching away from it.
+    const switchingFromUsageLimit =
+      isProviderSwitch &&
+      !freshContext &&
+      latestRun?.status === "failed" &&
+      latestRootProviderFailure(latestRun, projection.turnItems)?.class === "usage_limit";
     const sessionsToDetach: Array<OrchestrationV2ProviderSession> = [];
     for (const detaching of releasableSessions) {
-      if (yield* sessionHasBackgroundWork(detaching, projection.providerThreads)) {
+      if (
+        !switchingFromUsageLimit &&
+        (yield* sessionHasBackgroundWork(detaching, projection.providerThreads))
+      ) {
         // A schedule has nobody to wait or press Stop; like a queued fresh start, leave it running.
         if (freshContext && command.scheduledTaskId !== undefined) continue;
         return yield* new OrchestratorDispatchError({

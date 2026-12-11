@@ -2240,6 +2240,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const handleSubmitMessageStable = useStableCallback(handleSubmitMessage);
+  // Private fork: the visible Queue / Steer button sends with the other running-turn action.
+  const handleSubmitAlternateStable = useStableCallback(() => {
+    const running = phase === "running" || phase === "connecting";
+    submitComposer(
+      undefined,
+      resolveComposerDispatchMode({
+        running,
+        alternateModifier: true,
+        activeTurnDefault: followUpBehavior,
+        canSteer,
+      }),
+      running ? "alternate" : undefined,
+    );
+  });
   const submitCitationAndSend = () => {
     return submitComposer(
       undefined,
@@ -3783,6 +3797,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     preserveComposerFocusOnPointerDown={isMobileViewport}
                     isEditingQueuedMessage={isEditingQueuedMessage}
                     onSubmitMessage={handleSubmitMessageStable}
+                    onSubmitAlternate={handleSubmitAlternateStable}
                     onResume={onResume}
                     onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
                     onInterrupt={handleInterruptPrimaryActionStable}

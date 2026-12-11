@@ -268,6 +268,8 @@ import {
   TerminalCloseInput,
   TerminalError,
   TerminalMetadataStreamEvent,
+  TerminalAccessAnswerInput,
+  TerminalAccessRequestsEvent,
   TerminalOpenInput,
   TerminalResizeInput,
   TerminalSessionSnapshot,
@@ -480,6 +482,7 @@ export const WS_METHODS = {
   terminalAttach: "terminal.attach",
   terminalObserve: "terminal.observe",
   terminalWrite: "terminal.write",
+  terminalAccessAnswer: "terminalAccess.answer",
   terminalResize: "terminal.resize",
   terminalClear: "terminal.clear",
   terminalClose: "terminal.close",
@@ -622,6 +625,7 @@ export const WS_METHODS = {
   subscribeWorktreeSetup: "subscribeWorktreeSetup",
   worktreeSetupCancel: "worktreeSetup.cancel",
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
+  subscribeTerminalAccessRequests: "subscribeTerminalAccessRequests",
   subscribePreviewEvents: "subscribePreviewEvents",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
@@ -1991,6 +1995,19 @@ const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMeta
   stream: true,
 });
 
+// Private fork: agents' pending requests to use a user's terminal, answered in a popup.
+const WsSubscribeTerminalAccessRequestsRpc = Rpc.make(WS_METHODS.subscribeTerminalAccessRequests, {
+  payload: Schema.Struct({}),
+  success: TerminalAccessRequestsEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsTerminalAccessAnswerRpc = Rpc.make(WS_METHODS.terminalAccessAnswer, {
+  payload: TerminalAccessAnswerInput,
+  error: EnvironmentAuthorizationError,
+});
+
 export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerConfig, {
   payload: Schema.Struct({
     /** Opt-in protects older clients that reject unknown theme event types. */
@@ -2283,6 +2300,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsTerminalClearRpc,
   WsTerminalCloseRpc,
   WsSubscribeTerminalMetadataRpc,
+  WsSubscribeTerminalAccessRequestsRpc,
+  WsTerminalAccessAnswerRpc,
   WsPreviewOpenRpc,
   WsPreviewResizeRpc,
   WsPreviewAdjustRpc,

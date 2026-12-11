@@ -1082,6 +1082,41 @@ function AgentBrowserAccessSetting() {
   );
 }
 
+// Private fork: agents may ask to read or type in a terminal you opened; each ask is a popup.
+function AgentTerminalAccessSetting() {
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["enableAgentTerminalAccess"]}
+      {...searchableSetting("agent-terminal-access")}
+      description="Let agents ask to read or type in a terminal you opened in their thread. Every ask shows a popup, and nothing happens until you allow it."
+      resetAction={
+        settings.enableAgentTerminalAccess !== DEFAULT_SERVER_SETTINGS.enableAgentTerminalAccess ? (
+          <SettingResetButton
+            label="default terminal access"
+            onClick={() =>
+              updateSettings({
+                enableAgentTerminalAccess: DEFAULT_SERVER_SETTINGS.enableAgentTerminalAccess,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <ScopedSwitch
+          settingKeys={["enableAgentTerminalAccess"]}
+          aria-label="Agent terminal access"
+          checked={settings.enableAgentTerminalAccess}
+          onCheckedChange={(enabled) => updateSettings({ enableAgentTerminalAccess: enabled })}
+        />
+      }
+    />
+  );
+}
+
 function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled: boolean }) {
   const autoShow = useClientSettings((settings) => settings.browserAutoShowFloatingPreview);
   const updateSettings = useUpdateScopedSettings();
@@ -1599,6 +1634,7 @@ export function BrowserSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="browser-agent-access" title="Agent access">
         <AgentBrowserAccessSetting />
+        <AgentTerminalAccessSetting />
       </SettingsSection>
       <SettingsSection id="browser" title="Browsing">
         <SettingsUnavailableGroup message={desktopOnlyMessage}>

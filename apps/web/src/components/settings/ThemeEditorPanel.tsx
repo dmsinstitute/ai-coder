@@ -49,7 +49,11 @@ import {
   type ThemeElementInspection,
 } from "./themeInspector";
 
-const THEME_EDITOR_SIMPLE_ROLES: ReadonlyArray<ThemeColorRole> = ["canvas", "accent"];
+const THEME_EDITOR_SIMPLE_ROLES: ReadonlyArray<ThemeColorRole> = [
+  "canvas",
+  "accent",
+  "sidebarRowActive",
+];
 
 type ThemeEditorColorFamily = Readonly<{
   id: string;
@@ -199,10 +203,16 @@ const THEME_EDITOR_ROLE_GROUPS: ReadonlyArray<{
         roles: ["sidebarControlSurface"],
       },
       {
+        id: "sidebar-active-chat",
+        label: "Active chat highlight",
+        role: "sidebarRowActive",
+        roles: ["sidebarRowActive"],
+      },
+      {
         id: "sidebar-selection",
-        label: "Sidebar selection",
+        label: "Selected chats",
         role: "sidebarRowSelected",
-        roles: ["sidebarRowHover", "sidebarRowActive", "sidebarRowSelected"],
+        roles: ["sidebarRowHover", "sidebarRowSelected"],
       },
       {
         id: "terminal-background",
@@ -272,11 +282,16 @@ function getManagedEditorColors(
   colors: ThemeEditorColors,
 ): ThemeEditorColors {
   const defaults = getStandardThemeColors(appearance);
-  return createVividThemeColors(
-    appearance,
-    isThemeEditorColor(colors.canvas) ? colors.canvas : defaults.canvas,
-    isThemeEditorColor(colors.accent) ? colors.accent : defaults.accent,
-  );
+  return {
+    ...createVividThemeColors(
+      appearance,
+      isThemeEditorColor(colors.canvas) ? colors.canvas : defaults.canvas,
+      isThemeEditorColor(colors.accent) ? colors.accent : defaults.accent,
+    ),
+    sidebarRowActive: isThemeEditorColor(colors.sidebarRowActive)
+      ? colors.sidebarRowActive
+      : defaults.sidebarRowActive,
+  };
 }
 
 const PANEL_MARGIN = 8;
@@ -470,7 +485,7 @@ export function ThemeEditorPanel({
     setColorsByAppearance((current) => {
       const nextColors = { ...current[activeAppearance], [role]: value };
       const shouldManageColors =
-        !isAdvanced && THEME_EDITOR_SIMPLE_ROLES.includes(role) && isThemeEditorColor(value);
+        !isAdvanced && (role === "canvas" || role === "accent") && isThemeEditorColor(value);
 
       return {
         ...current,
@@ -481,7 +496,7 @@ export function ThemeEditorPanel({
             : nextColors,
       };
     });
-    if (!isAdvanced && THEME_EDITOR_SIMPLE_ROLES.includes(role) && isThemeEditorColor(value)) {
+    if (!isAdvanced && (role === "canvas" || role === "accent") && isThemeEditorColor(value)) {
       setSimpleColorsDirtyByAppearance((current) => ({
         ...current,
         [activeAppearance]: true,
@@ -1043,7 +1058,7 @@ export function ThemeEditorPanel({
             onSelect={selectThemeRole}
             onToggleSelected={toggleThemeRole}
             role={role}
-            label={role === "canvas" ? "Background" : "Accent"}
+            label={getThemeRoleLabel(role)}
             selected={selectedRole === role}
             value={colorsByAppearance[activeAppearance][role]}
           />
