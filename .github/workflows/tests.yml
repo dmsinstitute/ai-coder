@@ -46,4 +46,4 @@ jobs:
           node apps/web/node_modules/playwright/cli.js install-deps chromium
 
       - name: Test
-        run: npx vp run --filter '*' --filter '!@t3tools/scripts' --concurrency-limit 2 test
+        run: npx vp run --filter '*' --filter '@t3tools/*' --filter '!@t3tools/scripts' --concurrency-limit 2 test
