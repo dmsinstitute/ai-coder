@@ -48,5 +48,6 @@ jobs:
           node apps/web/node_modules/playwright/cli.js install --only-shell chromium
           node apps/web/node_modules/playwright/cli.js install-deps chromium
 
+      # Each suite uses its own worker pool. Avoid starving the SSH launcher subprocesses.
       - name: Test
-        run: npx vp run --filter '*' --filter '@t3tools/*' --concurrency-limit 2 test
+        run: npx vp run --filter '*' --filter '@t3tools/*' --concurrency-limit 1 test
