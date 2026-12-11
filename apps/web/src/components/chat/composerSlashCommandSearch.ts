@@ -5,6 +5,7 @@ import {
 } from "@t3tools/shared/searchRanking";
 
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
+import { EXPLORATORY_QA_COMMAND } from "@t3tools/shared/exploratoryQa";
 import { scoreProviderSkill } from "../../providerSkillSearch";
 
 type SlashSearchItem = Extract<
@@ -12,7 +13,7 @@ type SlashSearchItem = Extract<
   { type: "slash-command" | "provider-slash-command" | "skill" }
 >;
 
-/** Provider commands, `/side`, `/btw` and `/clear` work only at the message start. */
+/** Slash commands that act on the whole message require the first position. */
 export function slashCommandItemsForPromptPosition(
   items: ReadonlyArray<SlashSearchItem>,
   isAtPromptStart: boolean,
@@ -26,6 +27,7 @@ export function slashCommandItemsForPromptPosition(
       (item.type === "slash-command" &&
         item.command !== "side" &&
         item.command !== "btw" &&
+        item.command !== EXPLORATORY_QA_COMMAND.name &&
         item.command !== "clear"),
   );
 }

@@ -4,6 +4,8 @@ Run Claude Code, Codex, and other coding agents on your own machine and use them
 
 You can set which account or model a chat tries next when it hits a usage limit, group chats in the sidebar, and hide Git controls. For chats tied to a world model, you can require replies in Formal English Language (FEL). The browser can also show and control a supported Linux desktop. When an agent asks to use one of your open terminals, you can review the request before granting access.
 
+Run [Exploratory QA](docs/user/composer.md#exploratory-qa) with `/explore-qa https://app.example.com`. The agent maps your app from its project, tries its controls in the Browser, and reports failures with steps to reproduce them.
+
 ## Build and run
 
 Install [Vite+](docs/operations/development.md#first-checkout). It uses the Node version pinned in `package.json` (26.13.1).

@@ -10,6 +10,7 @@ import {
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
 import { isCurrencyAmountQuery, isPathWord } from "@t3tools/shared/composerTrigger";
+import type { EXPLORATORY_QA_COMMAND } from "@t3tools/shared/exploratoryQa";
 import {
   splitPromptIntoComposerSegments,
   type ComposerPromptSegment,
@@ -22,7 +23,12 @@ import {
 } from "./keybindings";
 
 export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
-export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
+export type ComposerSlashCommand =
+  | "model"
+  | "side"
+  | "btw"
+  | "clear"
+  | typeof EXPLORATORY_QA_COMMAND.name;
 export type ComposerSubmissionIntent = "foreground" | "background" | "alternate";
 
 export interface ComposerTrigger {

@@ -1,4 +1,5 @@
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { exploratoryQaPrompt } from "@t3tools/shared/exploratoryQa";
 import {
   MessageId,
   type ModelSelection,
@@ -444,6 +445,15 @@ export const layer: Layer.Layer<
               cause: "The persisted steering message or target run is missing.",
             });
           }
+          const qa = message.createdBy === "user" ? exploratoryQaPrompt(message.text) : null;
+          if (qa !== null && "error" in qa) {
+            return yield* new ProviderTurnControlError({
+              threadId: input.threadId,
+              operation: "steer",
+              providerTurnId: input.providerTurnId,
+              cause: qa.error,
+            });
+          }
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -456,7 +466,7 @@ export const layer: Layer.Layer<
               message: {
                 messageId: message.id,
                 text: projectComposerContextForProvider({
-                  text: message.text,
+                  text: qa?.prompt ?? message.text,
                   records: message.context?.records ?? [],
                 }),
                 attachments: message.attachments,

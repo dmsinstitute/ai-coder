@@ -12,6 +12,14 @@ becomes an attachment when inserting it would exceed the message limit. On a
 hardware keyboard, use `Cmd+Shift+V` on Apple devices or `Ctrl+Shift+V` elsewhere
 to keep a large paste editable in the composer instead.
 
+## Exploratory QA
+
+Open your app’s project and send `/explore-qa https://app.example.com` with its deployed URL. Select an agent with access to AI Coder’s Browser tools. You can add test instructions on the next line, such as which staging forms may submit disposable data.
+
+The agent reads the project, builds a world model of screens and actions, and tries the live app in a new Incognito Browser tab. The chat report lists confirmed failures, reproduction steps, and coverage. It links to the updated world model and the detailed report in the project’s `qa-runs/` folder.
+
+The run uses synthetic input. It skips live transactions and reports paths that need sign-in, permission, or test data. Use a staging URL and named test fixtures for flows that save or change data.
+
 ## Formatting
 
 The composer writes Markdown and shows it styled as you type. When your cursor

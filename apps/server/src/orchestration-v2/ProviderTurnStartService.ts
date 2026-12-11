@@ -1,6 +1,7 @@
 import * as FelResponse from "../provider/felResponse.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { exploratoryQaPrompt } from "@t3tools/shared/exploratoryQa";
 import {
   CommandId,
   latestProviderTurnForAttempt,
@@ -75,7 +76,7 @@ import {
 } from "./RestartBackgroundNote.ts";
 
 const CONTINUE_WITHOUT_RESUME_TEXT =
-  "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running."
+  "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running.";
 
 export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStartError>()(
   "ProviderTurnStartError",
@@ -526,7 +527,9 @@ export const layer: Layer.Layer<
         resumeSource !== undefined
           ? projection.messages.find((source) => source.id === resumeSource.userMessageId)
           : undefined;
-      const providerMessage = unsentResumeMessage ?? message;
+      const sourceMessage = unsentResumeMessage ?? message;
+      const qa =
+        sourceMessage.createdBy === "user" ? exploratoryQaPrompt(sourceMessage.text) : null;
       const settleStartFailure = Effect.fn("ProviderTurnStartService.settleStartFailure")(
         function* (failed: {
           readonly signal: string;
@@ -556,6 +559,16 @@ export const layer: Layer.Layer<
           });
         },
       );
+      if (qa !== null && "error" in qa) {
+        yield* settleStartFailure({
+          signal: "invalid-exploratory-qa-command",
+          title: "Exploratory QA needs a URL",
+          error: new Error(qa.error),
+          message: qa.error,
+        });
+        return;
+      }
+      const providerMessage = qa === null ? sourceMessage : { ...sourceMessage, text: qa.prompt };
       if (
         providerMessage.attachments.length === 0 &&
         providerMessage.text.trimStart().startsWith("/")

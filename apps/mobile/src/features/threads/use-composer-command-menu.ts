@@ -30,6 +30,7 @@ import {
   useComposerDraftSelection,
 } from "../../state/use-composer-drafts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { EXPLORATORY_QA_COMMAND } from "@t3tools/shared/exploratoryQa";
 import {
   detectComposerTrigger,
   replaceTextRange,
@@ -121,9 +122,17 @@ export function buildComposerSlashCommandItems(input: {
       ]
     : [];
 
-  // Providers expand commands only at the start of a message. T3 commands
-  // change local state and do not have this restriction, except `/clear`.
+  // Whole-message commands only apply at the start of a message.
   if (!input.atMessageStart) return items;
+  if (EXPLORATORY_QA_COMMAND.name.includes(query)) {
+    items.push({
+      id: `cmd:${EXPLORATORY_QA_COMMAND.name}`,
+      type: "slash-command",
+      command: EXPLORATORY_QA_COMMAND.name,
+      label: `/${EXPLORATORY_QA_COMMAND.name}`,
+      description: EXPLORATORY_QA_COMMAND.description,
+    });
+  }
   if (input.offersSideChat) {
     for (const [command, description] of [
       ["side", "Ask a side question in a new side chat"],
@@ -150,6 +159,7 @@ export function buildComposerSlashCommandItems(input: {
   }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
     if (!command.name.toLowerCase().includes(query)) continue;
+    if (command.name === EXPLORATORY_QA_COMMAND.name) continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;
     if (command.name === USAGE_LIMITS_COMMAND.name && input.offersUsageLimits && !input.hasThread) {

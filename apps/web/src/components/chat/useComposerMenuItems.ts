@@ -24,6 +24,7 @@ import {
   withLinkedComposerPullRequestsFirst,
 } from "@t3tools/shared/composerPullRequestMatches";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
+import { EXPLORATORY_QA_COMMAND } from "@t3tools/shared/exploratoryQa";
 
 import type { ComposerTrigger } from "../../composer-logic";
 import type { DraftId } from "../../composerDraftStore";
@@ -247,6 +248,13 @@ export function useComposerMenuItems({
           label: "/model",
           description: "Switch response model for this thread",
         },
+        {
+          id: `slash:${EXPLORATORY_QA_COMMAND.name}`,
+          type: "slash-command",
+          command: EXPLORATORY_QA_COMMAND.name,
+          label: `/${EXPLORATORY_QA_COMMAND.name}`,
+          description: EXPLORATORY_QA_COMMAND.description,
+        },
         ...(sideChatAvailable
           ? ([
               {
@@ -308,6 +316,7 @@ export function useComposerMenuItems({
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
+          item.command.name !== EXPLORATORY_QA_COMMAND.name &&
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
