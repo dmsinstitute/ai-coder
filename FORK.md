@@ -208,6 +208,7 @@ See the [README](README.md) for the build steps.
 
   It only hides; it changes no behavior. Agents can still run git, and the Diff view of the
   agent's changes stays available.
+
 - **Test:** `apps/web/src/lib/hideGit.test.ts`.
 
 ### Open chat highlight that survives any theme (2026-11-25)
@@ -222,6 +223,7 @@ See the [README](README.md) for the build steps.
 
   Multi-selected chats get a lighter primary outline. All of these use the theme's primary color,
   so they show whatever the background colors are.
+
 - **Test:** visual only; the class strings are covered by the existing sidebar browser tests.
 
 ### Visible Queue and Steer buttons (2026-11-25)
