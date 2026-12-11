@@ -119,6 +119,7 @@ vi.mock("./useSettings", () => ({
     }),
 }));
 vi.mock("./useThreadActions", () => ({
+  readThreadFelReplies: () => false,
   canTurnThreadIntoProject: () => false,
   useThreadActions: () =>
     Object.fromEntries(

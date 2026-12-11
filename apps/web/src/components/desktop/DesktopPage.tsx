@@ -10,7 +10,7 @@ import {
   HandIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
@@ -179,9 +179,13 @@ function DesktopViewer({
   const latchedRef = useRef(latched);
   const zoomRef = useRef(zoom);
   const cursorRef = useRef({ x: 0.5, y: 0.5 });
-  optionsRef.current = options;
-  latchedRef.current = latched;
-  zoomRef.current = zoom;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep socket and input handlers in sync with committed desktop controls.
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+    latchedRef.current = latched;
+    zoomRef.current = zoom;
+  }, [options, latched, zoom]);
 
   const send = (message: object) => {
     const socket = socketRef.current;

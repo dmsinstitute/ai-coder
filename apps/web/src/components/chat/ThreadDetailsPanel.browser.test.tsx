@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   configLoaded: true,
 }));
 
+vi.mock("~/hooks/useHideGit", () => ({ useHideGit: () => false }));
+
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   useProject: ((ref: unknown) =>

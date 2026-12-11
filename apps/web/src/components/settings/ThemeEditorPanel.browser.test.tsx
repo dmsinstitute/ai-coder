@@ -168,10 +168,10 @@ describe("ThemeEditorPanel", () => {
 
   it("restores the colors from before the picker opened when Escape closes it", async () => {
     await using _view = await renderPanel();
-    const hex = page.getByRole("textbox", { name: "Accent hex value" });
+    const hex = page.getByRole("textbox", { name: "Accent color hex value" });
     const original = (hex.element() as HTMLInputElement).value;
-    await userEvent.click(page.getByRole("button", { name: "Choose Accent color" }));
-    const hue = page.getByRole("slider", { name: "Accent hue" });
+    await userEvent.click(page.getByRole("button", { name: "Choose Accent color color" }));
+    const hue = page.getByRole("slider", { name: "Accent color hue" });
     await expect.element(hue).toBeInTheDocument();
     const hueSlider = hue.element() as HTMLElement;
 
