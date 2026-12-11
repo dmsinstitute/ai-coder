@@ -50,6 +50,7 @@ export function sanitizeDocumentHtml(source: string): string {
     ],
     ALLOWED_ATTR: ["src", "alt", "colspan", "rowspan", "data-odf-whitespace"],
   });
+  if (!fragment) return "";
   for (const image of fragment.querySelectorAll("img")) {
     if (
       !/^data:image\/(png|jpeg|gif|webp);base64,[a-z\d+/]*={0,2}$/i.test(
