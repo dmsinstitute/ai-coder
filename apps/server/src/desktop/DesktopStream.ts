@@ -1,12 +1,4 @@
-/**
- * Private fork: native remote desktop.
- *
- * `GET /api/desktop-stream/ws` upgrades to a WebSocket that sends the host's screen as binary
- * JPEG frames (about 10 per second) and accepts keyboard, mouse and scroll input as JSON text.
- * Viewing needs `terminal:read`, control needs `terminal:operate` (the same trust as a shell), and
- * the owner must turn on `remoteDesktopEnabled` first. Like the preview stream, only one frame is
- * on the wire at a time and only the newest waits behind it, so a slow phone never falls behind.
- */
+// Stream JPEG frames and accept desktop input only for sessions with the corresponding scopes.
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -32,6 +24,7 @@ export const DESKTOP_UNAVAILABLE_CLOSE_CODE = 4501;
 
 const MAX_SOCKET_BUFFER_BYTES = 8 * 1024 * 1024;
 const MAX_INPUT_MESSAGE_BYTES = 8 * 1024;
+const MAX_PENDING_INPUT_MESSAGES = 64;
 const MESSAGE_INFO = 1;
 const MESSAGE_FRAME = 2;
 const MESSAGE_ERROR = 3;
@@ -60,8 +53,10 @@ function makeHelperParser() {
       const payload = merged.slice(offset + 5, offset + 5 + length);
       offset += 5 + length;
       if (kind === MESSAGE_FRAME) messages.push({ _tag: "frame", data: payload });
-      else if (kind === MESSAGE_INFO) messages.push({ _tag: "info", json: textDecoder.decode(payload) });
-      else if (kind === MESSAGE_ERROR) messages.push({ _tag: "error", json: textDecoder.decode(payload) });
+      else if (kind === MESSAGE_INFO)
+        messages.push({ _tag: "info", json: textDecoder.decode(payload) });
+      else if (kind === MESSAGE_ERROR)
+        messages.push({ _tag: "error", json: textDecoder.decode(payload) });
     }
     buffer = merged.slice(offset);
     return messages;
@@ -92,19 +87,32 @@ function sanitizeClientMessage(
     typeof value === "number" && Number.isFinite(value) ? value : 0;
   switch (t) {
     case "move":
-      return { kind: "helper", line: JSON.stringify({ t, x: number(message.x), y: number(message.y) }) };
+      return {
+        kind: "helper",
+        line: JSON.stringify({ t, x: number(message.x), y: number(message.y) }),
+      };
     case "button":
       return typeof message.button === "string"
-        ? { kind: "helper", line: JSON.stringify({ t, button: message.button, down: message.down === true }) }
+        ? {
+            kind: "helper",
+            line: JSON.stringify({ t, button: message.button, down: message.down === true }),
+          }
         : null;
     case "scroll":
       return {
         kind: "helper",
-        line: JSON.stringify({ t, dx: Math.trunc(number(message.dx)), dy: Math.trunc(number(message.dy)) }),
+        line: JSON.stringify({
+          t,
+          dx: Math.trunc(number(message.dx)),
+          dy: Math.trunc(number(message.dy)),
+        }),
       };
     case "key":
       return typeof message.key === "string" && message.key.length <= 32
-        ? { kind: "helper", line: JSON.stringify({ t, key: message.key, down: message.down === true }) }
+        ? {
+            kind: "helper",
+            line: JSON.stringify({ t, key: message.key, down: message.down === true }),
+          }
         : null;
     case "text":
       return typeof message.text === "string"
@@ -116,8 +124,9 @@ function sanitizeClientMessage(
 }
 
 const parseClientMessage = (chunk: Uint8Array | string): unknown => {
+  const bytes = typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.byteLength;
+  if (bytes > MAX_INPUT_MESSAGE_BYTES) return null;
   const text = typeof chunk === "string" ? chunk : textDecoder.decode(chunk);
-  if (text.length > MAX_INPUT_MESSAGE_BYTES) return null;
   try {
     return JSON.parse(text);
   } catch {
@@ -129,8 +138,7 @@ const closeWith = (
   writer: (event: Socket.CloseEvent) => Effect.Effect<void, Socket.SocketError>,
   code: number,
   reason: string,
-) =>
-  writer(new Socket.CloseEvent(code, reason.slice(0, 120))).pipe(Effect.ignore);
+) => writer(new Socket.CloseEvent(code, reason.slice(0, 120))).pipe(Effect.ignore);
 
 // Request middleware owns tracing, including long-lived WebSocket sessions.
 const handler = Effect.fnUntraced(function* () {
@@ -148,15 +156,16 @@ const handler = Effect.fnUntraced(function* () {
     session.scopes.includes(AuthTerminalOperateScope) &&
     url.value.searchParams.get("interactive") !== "false";
   const settings = yield* ServerSettings.ServerSettingsService;
-  const enabled = yield* settings.getSettings.pipe(
-    Effect.map((value) => value.remoteDesktopEnabled),
-    Effect.orElseSucceed(() => false),
-  );
   const platform = yield* HostProcess.Platform;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
   return yield* Effect.scoped(
     Effect.gen(function* () {
+      const settingsChanges = yield* settings.subscribeChanges;
+      const enabled = yield* settings.getSettings.pipe(
+        Effect.map((value) => value.remoteDesktopEnabled),
+        Effect.orElseSucceed(() => false),
+      );
       const incoming = NodeHttpServerRequest.toIncomingMessage(request);
       // JPEGs are already compressed; without deflate every pending byte sits in the bounded socket buffer.
       delete incoming.headers["sec-websocket-extensions"];
@@ -184,8 +193,12 @@ const handler = Effect.fnUntraced(function* () {
           shell: false,
         }),
       );
-      const input = yield* Queue.unbounded<Uint8Array>();
-      yield* Stream.fromQueue(input).pipe(Stream.run(child.stdin), Effect.ignore, Effect.forkScoped);
+      const input = yield* Queue.dropping<Uint8Array>(MAX_PENDING_INPUT_MESSAGES);
+      yield* Stream.fromQueue(input).pipe(
+        Stream.run(child.stdin),
+        Effect.ignore,
+        Effect.forkScoped,
+      );
       const toHelper = (line: string) => Queue.offer(input, textEncoder.encode(`${line}\n`));
       // Without held input there is nothing to release, but ask anyway in case the helper outlives us briefly.
       yield* Effect.addFinalizer(() =>
@@ -245,7 +258,10 @@ const handler = Effect.fnUntraced(function* () {
       const receive = Effect.fnUntraced(function* (chunk: Uint8Array | string) {
         const message = sanitizeClientMessage(parseClientMessage(chunk), canOperate);
         if (message === null) return;
-        if (message.kind === "helper") return yield* toHelper(message.line);
+        if (message.kind === "helper") {
+          if (!(yield* toHelper(message.line))) return yield* disconnectSlowViewer;
+          return;
+        }
         const next = pending;
         inFlight = false;
         pending = null;
@@ -256,7 +272,14 @@ const handler = Effect.fnUntraced(function* () {
         Effect.forever,
       );
       yield* write(`{"type":"hello","canOperate":${canOperate ? "true" : "false"}}`);
-      yield* Effect.raceFirst(sendOutput, receiveInput);
+      const closeWhenDisabled = settingsChanges.pipe(
+        Stream.filter((value) => !value.remoteDesktopEnabled),
+        Stream.take(1),
+        Stream.runForEach(() =>
+          closeWith(writeClose, DESKTOP_DISABLED_CLOSE_CODE, "Remote desktop is turned off."),
+        ),
+      );
+      yield* Effect.raceFirst(Effect.raceFirst(sendOutput, receiveInput), closeWhenDisabled);
       return HttpServerResponse.empty();
     }),
   ).pipe(Effect.orElseSucceed(() => HttpServerResponse.empty()));
