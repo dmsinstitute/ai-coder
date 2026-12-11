@@ -4,7 +4,17 @@ Run Claude Code, Codex, and other coding agents on your own machine and use them
 
 You can set which account or model a chat tries next when it hits a usage limit, group chats in the sidebar, and hide Git controls. For chats tied to a world model, you can require replies in Formal English Language (FEL). The browser can also show and control a supported Linux desktop. When an agent asks to use one of your open terminals, you can review the request before granting access.
 
-Run [Exploratory QA](docs/user/composer.md#exploratory-qa) with `/explore-qa https://app.example.com`. The agent maps your app from its project, tries its controls in the Browser, and reports failures with steps to reproduce them.
+## Exploratory QA
+
+Open your app’s project in AI Coder, select an agent with Browser access, and send this command in chat with your deployed URL.
+
+```text
+/explore-qa https://app.example.com
+```
+
+The agent reads the project to map screens and actions, then tries buttons and forms in an Incognito Browser tab. It saves the map and report under `qa-runs/`. The report includes steps to reproduce failures and lists what the agent tried, skipped, or couldn’t reach.
+
+Use a staging URL and disposable test data for flows that need to save or change data. See the [Exploratory QA guide](docs/user/composer.md#exploratory-qa).
 
 ## Build and run
 
