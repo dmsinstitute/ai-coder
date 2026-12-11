@@ -3,12 +3,7 @@ name: Tests
 # Runs the workspace test suites on every pull request and on pushes to main,
 # on GitHub's free hosted runners. (The inherited ci.yml needs paid Blacksmith
 # runners and private caches, so it stays disabled.)
-# Not covered here yet:
-# - @t3tools/scripts: desktop release packaging; needs a release build environment.
-# - @t3tools/mobile: 5 tests predate the fork's mobile theme and slash-command
-#   changes (mobileTheme, composerChipPresentation, use-composer-command-menu,
-#   reactCompilerCoverage); re-enable once they're updated.
-# - typecheck: has known pre-existing errors.
+# Type checking is excluded due to existing errors in the fork.
 
 on:
   pull_request:
@@ -54,4 +49,4 @@ jobs:
           node apps/web/node_modules/playwright/cli.js install-deps chromium
 
       - name: Test
-        run: npx vp run --filter '*' --filter '@t3tools/*' --filter '!@t3tools/scripts' --filter '!@t3tools/mobile' --concurrency-limit 2 test
+        run: npx vp run --filter '*' --filter '@t3tools/*' --concurrency-limit 2 test
