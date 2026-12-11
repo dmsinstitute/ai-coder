@@ -1,22 +1,12 @@
 # AI Coder
 
-AI Coder is a self-hosted interface for coding agents such as Claude Code and Codex.
-It is an MIT-licensed fork of [T3 Code](https://github.com/pingdotgg/t3code), based
-on upstream v0.1.10.
+Run Claude Code, Codex, and other coding agents on your own machine and use them from a browser. AI Coder is an [MIT-licensed](LICENSE) fork of [T3 Code v0.1.10](https://github.com/pingdotgg/t3code/tree/v0.1.10).
 
-- Set an ordered list of providers and models to try when a run hits a usage limit.
-- Organize chats into groups and choose whether to show Git controls.
-- Require assistant replies to follow a Formal English Language (FEL) world model.
-- Use the web interface to view or control a supported Linux desktop with an
-  authorized session. Agents can request access to an existing terminal through
-  an approval prompt.
+You can set which account or model a chat tries next when it hits a usage limit, group chats in the sidebar, and hide Git controls. For chats tied to a world model, you can require replies in Formal English Language (FEL). The browser can also show and control a supported Linux desktop. When an agent asks to use one of your open terminals, you can review the request before granting access.
 
-See the [fork notes](FORK.md) for the full list of changes.
+## Build and run
 
-## Build and run the web app
-
-Install [Vite+](docs/operations/development.md#first-checkout) and use Node
-26.13.1, as pinned in `package.json`.
+Install [Vite+](docs/operations/development.md#first-checkout). It uses the Node version pinned in `package.json` (26.13.1).
 
 ```sh
 git clone https://github.com/dmsinstitute/ai-coder.git
@@ -26,7 +16,6 @@ vp run --filter t3 build
 node apps/server/dist/bin.mjs serve --base-dir "$HOME/.ai-coder" --host 127.0.0.1 --port 3774
 ```
 
-Open the pairing URL printed by the server to connect your browser. Install and
-sign in to at least one [supported agent](docs/user/install.md#providers).
-The [upstream documentation](docs/README.md) covers provider setup and remote access.
-This repository distributes source code under the [MIT License](LICENSE).
+Open the pairing link printed by the server. Install and sign in to a [supported agent](docs/user/install.md#providers) to start a chat.
+
+The [T3 Code docs](docs/README.md) cover provider setup and remote access. See the [fork notes](FORK.md) for settings and implementation details.
